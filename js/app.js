@@ -26,6 +26,8 @@ import * as settingsView from './views/settings.js';
 import * as data from './views/data.js';
 import * as review from './views/review.js';
 import * as info from './views/info.js';
+import * as shared from './views/shared.js';
+import * as foryou from './views/foryou.js';
 
 const ROUTES = [
   ['/', dashboard, 'home'],
@@ -47,6 +49,8 @@ const ROUTES = [
   ['/data', data, 'more'],
   ['/review', review, 'more'],
   ['/info', info, 'more'],
+  ['/shared', shared, null],
+  ['/foryou', foryou, 'home'],
 ];
 
 const NAV = [
@@ -189,6 +193,7 @@ function shell() {
       <div class="side-sep"></div>
       <a class="side-link" href="#/collections">${icon('stack', 20)}<span>Filmreihen</span></a>
       <a class="side-link" href="#/upgrades">${icon('upgrade', 20)}<span>4K-Upgrades</span></a>
+      <a class="side-link" href="#/foryou">${icon('sparkle', 20)}<span>Für dich</span></a>
       <a class="side-link" href="#/tonight">${icon('dice', 20)}<span>Was schaue ich heute?</span></a>
       <a class="side-link" href="#/stats">${icon('chart', 20)}<span>Statistiken</span></a>
       <button class="btn btn-primary btn-add" data-add-menu="">${icon('plus', 19)}Hinzufügen</button>
@@ -218,11 +223,17 @@ async function boot() {
     await repo.load();
     applyAppearance();
     shell();
-    const summary = await firstRunImport();
+    // Geteilte Wunschliste: Empfänger sieht nur die Nur-Lese-Ansicht – kein Import, keine Navigation
+    const sharedMode = location.hash.startsWith('#/shared');
+    document.body.classList.toggle('shared-mode', sharedMode);
+    const summary = sharedMode ? null : await firstRunImport();
     if (summary) {
       try { await navigator.storage?.persist?.(); } catch { /* optional */ }
     }
-    window.addEventListener('hashchange', () => renderRoute());
+    window.addEventListener('hashchange', () => {
+      if (document.body.classList.contains('shared-mode') && !location.hash.startsWith('#/shared')) { location.reload(); return; }
+      renderRoute();
+    });
     window.addEventListener('popstate', () => { if (location.hash === '#/search') renderRoute(); });
     window.addEventListener('scroll', updateScrolled, { passive: true });
     matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', applyAppearance);

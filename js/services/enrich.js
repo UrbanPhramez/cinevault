@@ -33,7 +33,7 @@ async function buildApplyOps(work, mapped) {
     year: work.year || f.year,
     releaseDate: f.releaseDate, countries: f.countries, originalLanguage: f.originalLanguage, genres: f.genres,
     runtime: f.runtime, fsk: f.fsk, overview: f.overview, overviewLang: f.overviewLang || 'de', keywords: f.keywords,
-    companies: f.companies, homepage: f.homepage, imdbId: f.imdbId || work.imdbId, posterPath: f.posterPath,
+    companies: f.companies, homepage: f.homepage, imdbId: f.imdbId || work.imdbId, wikidataId: f.wikidataId || work.wikidataId || null, posterPath: f.posterPath,
     backdropPath: f.backdropPath, trailers: f.trailers, tmdbVote: f.tmdbVote,
     seasonCount: f.seasonCount ?? work.seasonCount ?? null, episodeCount: f.episodeCount ?? null, tvStatus: f.tvStatus ?? null,
     enrich: { status: 'matched', candidates: [], updatedAt: nowISO(), error: null },
@@ -251,7 +251,7 @@ export async function loadPerson(personId, { force = false } = {}) {
   const next = {
     ...p, name: d.name || p.name, profilePath: d.profile_path || p.profilePath, birthday: d.birthday || null, deathday: d.deathday || null,
     placeOfBirth: d.place_of_birth || null, biography: bio, bioLang, knownFor: d.known_for_department || null,
-    imdbId: d.external_ids?.imdb_id || d.imdb_id || null, alsoKnownAs: (d.also_known_as || []).slice(0, 6),
+    imdbId: d.external_ids?.imdb_id || d.imdb_id || null, wikidataId: d.external_ids?.wikidata_id || null, alsoKnownAs: (d.also_known_as || []).slice(0, 6),
     filmography: tmdb.mapFilmography(d), fetchedAt: nowISO(), updatedAt: nowISO(),
   };
   await commit([{ store: 'persons', put: next }], { reason: 'person', countChange: false });

@@ -77,6 +77,7 @@ export function render(root) {
       <div class="rail">${recent.map(w => html`<a class="card" href="#/work/${w.id}">${cover(w, { badges: true })}<div class="card__title t-clamp2">${w.title}</div><div class="card__meta">${w.year || ''}</div></a>`)}</div></div>` : ''}
 
     <div class="section" style="margin-top:24px">
+      <a class="card-link" href="#/foryou" style="margin-bottom:10px">${icon('sparkle', 22, 'i-lead')}<span class="card-link__main"><span class="card-link__title">Für dich</span><div class="card-link__sub">Vorschläge passend zu deinem Filmgeschmack</div></span>${icon('arrowRight', 18, 'arrow')}</a>
       <a class="card-link card-gold" href="#/search">${icon('scan', 22, 'i-lead')}<span class="card-link__main"><span class="card-link__title">Schon im Regal?</span><div class="card-link__sub">Bestand prüfen oder Barcode scannen</div></span>${icon('arrowRight', 18, 'arrow')}</a>
     </div>
 

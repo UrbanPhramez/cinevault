@@ -4,7 +4,7 @@ import { icon } from '../ui/icons.js';
 import { topbar, cover, tmdbImg, formatBadges, avatar, statusLine, openSheet, toast, confirmDialog, notice, empty, hydrateImages, statusPill, formatPills, portrait, ratingStars } from '../ui/components.js';
 import { state, idx, commit, touchWork, personalRating, setPersonalRating, addWatch, deleteWatch, imdbRating } from '../core/repo.js';
 import { ownership, seasonStatus } from '../core/status.js';
-import { WORK_TYPES, FORMATS, EDITION_TYPES, CREW_GROUPS, groupOfJob, editionTitle, seasonsLabel, UPGRADE_STATUS, UHD_AVAILABILITY, isSeriesType } from '../core/model.js';
+import { CREW_JOBS, WORK_TYPES, FORMATS, EDITION_TYPES, CREW_GROUPS, groupOfJob, editionTitle, seasonsLabel, UPGRADE_STATUS, UHD_AVAILABILITY, isSeriesType } from '../core/model.js';
 import { fmtRuntime, fmtNumber, fmtDate, fmtDateLong, countryName, languageName, fmtMoney, todayISO, uid, nowISO } from '../core/util.js';
 import * as tmdb from '../services/tmdb.js';
 import * as omdb from '../services/omdb.js';
@@ -12,6 +12,8 @@ import { applyMatch, refreshRatings } from '../services/enrich.js';
 import { openEditionEditor } from './edition-editor.js';
 import { openWorkEditor } from './work-editor.js';
 import { openWishEditor } from './wishlist.js';
+import { wikipediaUrl } from '../services/links.js';
+import { shopButtons } from '../ui/components.js';
 import { renderRoute } from '../app.js';
 
 let expandOverview = false;
@@ -27,7 +29,8 @@ function crewBlock(workId) {
     ${groups[g.key].length ? groups[g.key].slice(0, 8).map(c => html`<a href="#/person/${c.personId}">${c.name}</a>`) : html`<span class="t-faint t-small">nicht erfasst</span>`}
     ${groups[g.key].length > 8 ? html`<span class="t-caption">+${groups[g.key].length - 8} weitere</span>` : ''}</div>`;
   const others = CREW_GROUPS.filter(g => !['director', 'composer'].includes(g.key) && groups[g.key].length);
-  return html`<div class="crew">${card(CREW_GROUPS[0], true)}${card(CREW_GROUPS[1], true)}${others.map(g => card(g, false))}</div>`;
+  return html`<div class="crew">${card(CREW_GROUPS[0], true)}${card(CREW_GROUPS[1], true)}${others.map(g => card(g, false))}</div>
+    <button class="link" data-action="full-cast" style="margin-top:10px">${icon('wiki', 16)} Alle Mitwirkenden mit Wikipedia-Links</button>`;
 }
 
 function editionsBlock(w) {
@@ -108,7 +111,7 @@ function franchiseBlock(w) {
 function castBlock(w) {
   const cast = (idx.creditsByWork.get(w.id) || []).filter(c => c.kind === 'cast').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   if (!cast.length) return '';
-  return html`<div class="section"><div class="section-head"><h2>Besetzung</h2>${cast.length > 9 ? html`<button class="link" data-action="full-cast">Alle ansehen (${fmtNumber(cast.length)})</button>` : ''}</div>
+  return html`<div class="section"><div class="section-head"><h2>Besetzung</h2><button class="link" data-action="full-cast">Besetzung & Stab (${fmtNumber((idx.creditsByWork.get(w.id) || []).length)})</button></div>
     <div class="portraits">${cast.slice(0, 9).map(c => portrait(state.persons.get(c.personId) || { name: c.name }, c.character, `#/person/${c.personId}`))}</div></div>`;
 }
 
@@ -134,6 +137,7 @@ function linksBlock(w) {
   const links = [];
   if (w.imdbId) links.push(['IMDb öffnen', `https://www.imdb.com/title/${w.imdbId}/`, 'external']);
   if (w.tmdbId) links.push(['TMDB öffnen', `https://www.themoviedb.org/${w.tmdbType === 'tv' ? 'tv' : 'movie'}/${w.tmdbId}`, 'external']);
+  links.push([w.wikidataId ? 'Wikipedia' : 'Wikipedia (Suche)', wikipediaUrl({ wikidataId: w.wikidataId, name: w.originalTitle && w.originalTitle !== w.title ? w.title : w.title, hint: w.year ? `${w.year} Film` : 'Film' }), 'wiki']);
   if (w.homepage) links.push(['Offizielle Website', w.homepage, 'globe']);
   return html`<div class="section">${sectionTitle('Links & Trailer')}
     <div class="group">
@@ -202,6 +206,9 @@ export function render(root, { id }) {
         <button class="action${w.personal?.rewatch ? ' on' : ''}" data-action="rewatch">${icon('rewind', 22)}Erneut ansehen</button>
         <button class="action${o.wish ? ' on' : ''}" data-action="wish">${icon('bookmark', 22)}${o.wish ? 'Gewünscht' : 'Wunschliste'}</button>
       </div>
+
+      ${o.wish || (o.blurayOnly && ['wanted', 'ordered'].includes(w.upgrade?.status)) ? html`<div class="section" style="margin-top:22px"><div class="section-head"><h2>Kaufen</h2><span class="t-caption">${o.wish ? `Wunsch: ${FORMATS[o.wish.format]?.label || ''}` : '4K-Upgrade'}</span></div>
+        ${shopButtons(o.wish ? { title: w.title, format: o.wish.format, editionWish: o.wish.editionWish, seasons: o.wish.seasons, shopUrl: o.wish.shopUrl } : { title: w.title, format: 'uhd' })}</div>` : ''}
 
       ${castBlock(w)}
 
@@ -324,11 +331,24 @@ function openWatchSheet(id) {
 }
 
 function openCastSheet(id) {
-  const cast = (idx.creditsByWork.get(id) || []).filter(c => c.kind === 'cast').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const all = idx.creditsByWork.get(id) || [];
+  const cast = all.filter(c => c.kind === 'cast').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const groups = CREW_GROUPS.map(g => ({ g, list: all.filter(c => c.kind === 'crew' && g.jobs.includes(c.job)).filter((c, i, a) => a.findIndex(x => x.personId === c.personId) === i) })).filter(x => x.list.length);
+  const row = (c, role) => {
+    const p = state.persons.get(c.personId) || { name: c.name };
+    return html`<div class="row row--compact" style="grid-template-columns:auto 1fr auto auto">
+      <a href="#/person/${c.personId}" style="width:40px;font-size:12px">${avatar(p)}</a>
+      <a class="row__main" href="#/person/${c.personId}"><div class="row__title">${c.name}</div><div class="row__sub">${role}</div></a>
+      <a class="icon-btn" href="${wikipediaUrl({ wikidataId: p.wikidataId, name: c.name })}" target="_blank" rel="noopener" aria-label="${c.name} bei Wikipedia" title="Wikipedia${p.wikidataId ? '' : ' (Suche)'}">${icon('wiki', 20)}</a>
+      <a class="icon-btn" href="#/person/${c.personId}" aria-label="Profil">${icon('chevronRight', 16)}</a>
+    </div>`;
+  };
   openSheet({
-    title: `Besetzung (${cast.length})`, full: true, cancelLabel: 'Fertig',
-    content: html`<div class="rows">${cast.map(c => html`<a class="row row--compact" href="#/person/${c.personId}"><div style="width:40px">${avatar(state.persons.get(c.personId) || { name: c.name })}</div><div class="row__main"><div class="row__title">${c.name}</div><div class="row__sub">${c.character || ''}${c.episodes ? ` · ${c.episodes} Folgen` : ''}</div></div><div class="row__end">${icon('chevronRight', 16)}</div></a>`)}</div>`,
-    onMount(el, close) { on(el, 'click', 'a', () => close()); },
+    title: 'Besetzung & Stab', full: true, cancelLabel: 'Fertig',
+    content: html`${groups.map(({ g, list }) => html`<div class="group-title t-label">${g.label}</div><div class="rows">${list.map(c => row(c, g.key === 'writer' || g.key === 'producer' ? (CREW_JOBS[c.job] || c.job) : g.label))}</div>`)}
+      ${cast.length ? html`<div class="group-title t-label">Besetzung (${cast.length})</div><div class="rows">${cast.map(c => row(c, [c.character, c.episodes ? `${c.episodes} Folgen` : ''].filter(Boolean).join(' · ')))}</div>` : ''}
+      <p class="hint" style="margin-top:16px">${icon('wiki', 14)} Wikipedia-Links führen direkt zum deutschen Artikel (sonst zum englischen), sobald das Profil der Person einmal geladen wurde. Davor öffnet sich die Wikipedia-Suche nach dem Namen.</p>`,
+    onMount(el, close) { on(el, 'click', 'a[href^="#/"]', () => close()); },
   });
 }
 

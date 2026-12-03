@@ -271,3 +271,20 @@ export function portrait(person, role, href) {
   const init = (person?.name || '?').split(' ').map(s => s[0]).slice(0, 2).join('');
   return html`<a class="portrait" href="${href}"><div class="portrait__img"><span>${init}</span>${person?.profilePath ? tmdbImg(person.profilePath, 'w185', person.name) : ''}</div><div class="portrait__name">${person?.name || ''}</div><div class="portrait__role">${role || ''}</div></a>`;
 }
+
+// ---------------------------------------------------------------- Shops
+import { shopLinks, shopQuery } from '../services/links.js';
+/** Kleine Shop-Knöpfe (öffnen die Shop-Suche in neuem Tab) */
+export function shopButtons(item, { size = 'sm' } = {}) {
+  return html`<div class="pills shop-row">${item.shopUrl ? html`<a class="btn btn-${size} btn-gold" href="${item.shopUrl}" target="_blank" rel="noopener">${icon('cart', 15)}Mein Link</a>` : ''}${shopLinks(item).map(s => html`<a class="btn btn-${size} btn-ghost" href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`)}</div>`;
+}
+export function openShopSheet(item) {
+  openSheet({
+    title: 'Kaufen',
+    content: html`<p class="t-caption" style="margin-bottom:12px">Suche nach „${shopQuery(item)}“ – Preise und genaue Edition bitte im Shop prüfen.</p>
+      <div class="group">
+        ${item.shopUrl ? html`<a class="cell" href="${item.shopUrl}" target="_blank" rel="noopener"><span class="cell__icon">${icon('cart', 18)}</span><span class="cell__main"><span class="cell__title">Mein gespeicherter Produktlink</span><div class="cell__sub t-clip">${item.shopUrl}</div></span>${icon('external', 16)}</a>` : ''}
+        ${shopLinks(item).map(s => html`<a class="cell" href="${s.url}" target="_blank" rel="noopener"><span class="cell__icon">${icon('cart', 18)}</span><span class="cell__main cell__title">${s.name}</span>${icon('external', 16)}</a>`)}
+      </div>`,
+  });
+}

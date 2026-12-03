@@ -63,7 +63,26 @@ Die Suche nutzt einen **invertierten Index** über Titel, Originaltitel, alterna
 | OMDb | `?i=tt…` → imdbRating, imdbVotes | Tageszähler (Standard 900 von 1.000), harter Stopp bei Limitmeldung |
 | image.tmdb.org | Poster, Hintergründe, Porträts | Service-Worker-Cache (max. 4.000 Bilder), Vorab-Laden beim Abgleich (abschaltbar) |
 | IMDb-Datensätze (nicht kommerziell) | **nicht genutzt** | Mehrere hundert MB TSV, keine CORS-Freigabe, für eine reine Browser-App ungeeignet. OMDb liefert dieselbe Bewertung. |
+| Shops (medimops, Amazon, MediaMarkt, Saturn) | nur Such-Links | Keine kostenlose, erlaubte Preis-/Produkt-API; Scraping unzulässig. |
+| Wikidata / Wikipedia | Weiterleitung per Link | Keine API-Abfragen nötig. |
 | EAN-Datenbanken | **keine automatische Zuordnung** | Es gibt keine kostenlose, verlässliche und rechtlich klare Quelle für die Zuordnung von Disc-EANs zu Filmen. Die EAN wird gespeichert und bewusst verknüpft. Optional gibt es einen Link zur Websuche. |
+
+## Vorschläge (`js/services/recommend.js`)
+
+1. **Profil:** Jedes eigene Werk bekommt ein Gewicht `affinity` aus Besitz 1, (Bewertung − 5) × 0,45, Favorit +1,5, Erneut ansehen +0,6 und gesehen +0,3. Daraus entstehen normierte Profile für Genres, Kategorien, Jahrzehnte, Länder, Regie, Filmmusik und Hauptdarsteller.
+2. **Kandidaten:** TMDB `/{type}/{id}/recommendations` für die 12 am stärksten gewichteten Titel. Bereits vorhandene, gewünschte, abgelehnte und unveröffentlichte Titel werden ausgeschlossen.
+3. **Bewertung:** Häufigkeit der Nennung × Gewicht der Ausgangstitel, Genre- und Jahrzehnt-Passung und Qualität (TMDB-Durchschnitt ab 150 Stimmen). Für die 10 besten wird zusätzlich der Stab geprüft (`/credits`): Lieblings-Regie, -Komponisten und -Darsteller erhöhen die Passung und erscheinen als Begründung.
+4. **Speicher:** Ergebnisse liegen in `settings.recs`, abgelehnte Titel in `settings.recsDismissed`. Es gibt keine Hintergrundabfragen.
+
+## Teilen (`js/services/share.js`)
+
+- **Format:** `#/shared?d=<Präfix><base64url>`. Präfix `z` steht für `deflate-raw` (CompressionStream), `p` für unkomprimiert (Fallback). Nutzdaten: `{v, n: Name, d: Datum, i: [{t, y, f, e, p, s, u, pp, o, up}]}`.
+- **Empfänger:** Er startet im `shared-mode`, also ohne Erststart-Import, ohne Navigation und ohne Zugriff auf andere Daten.
+
+## Externe Links (`js/services/links.js`)
+
+- **Shops:** Such-Vorlagen mit `{q}`, in den Einstellungen anpassbar (`settings.shopTemplates`, `settings.shopsDisabled`).
+- **Wikipedia:** `https://www.wikidata.org/wiki/Special:GoToLinkedPage?site=dewiki,enwiki&itemid=Q…` führt zum deutschen, sonst zum englischen Artikel. Ohne Kennung öffnet sich die Wikipedia-Suche. `wikidataId` wird bei Werken (Metadatenabgleich) und Personen (Profil laden) aus TMDB `external_ids` gespeichert.
 
 ## Offline (`sw.template.js` → `sw.js`)
 

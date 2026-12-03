@@ -9,6 +9,7 @@ import { fmtDateLong, uid, nowISO } from '../core/util.js';
 import * as tmdb from '../services/tmdb.js';
 import { loadPerson, createWorkFromTmdb } from '../services/enrich.js';
 import { openTmdbAddSheet } from './add.js';
+import { wikipediaUrl } from '../services/links.js';
 import { renderRoute } from '../app.js';
 
 const loading = new Set();
@@ -61,6 +62,7 @@ export function render(root, { id }) {
         <h1 class="t-display">${p.name}</h1>
         <div class="tags" style="margin-top:10px">${[...roles].map(r => html`<span class="tag ${r === 'Filmmusik' || r === 'Regie' ? 'tag-gold' : ''}">${r}</span>`)}</div>
         <div class="t-caption" style="margin-top:10px">${owned.length} ${owned.length === 1 ? 'Titel' : 'Titel'} in deiner Sammlung</div>
+        <a class="btn btn-sm btn-ghost" style="margin-top:10px" href="${wikipediaUrl({ wikidataId: p.wikidataId, name: p.name })}" target="_blank" rel="noopener">${icon('wiki', 16)}Wikipedia</a>
       </div>
     </div>
 
@@ -97,6 +99,7 @@ export function render(root, { id }) {
     </div>` : ''}
 
     <div class="section"><div class="group">
+      <a class="cell" href="${wikipediaUrl({ wikidataId: p.wikidataId, name: p.name })}" target="_blank" rel="noopener"><span class="cell__icon">${icon('wiki', 18)}</span><span class="cell__main"><span class="cell__title">Wikipedia</span><div class="cell__sub">${p.wikidataId ? 'Deutscher Artikel, sonst englischer' : 'Suche nach dem Namen'}</div></span>${icon('external', 16)}</a>
       ${p.imdbId ? html`<a class="cell" href="https://www.imdb.com/name/${p.imdbId}/" target="_blank" rel="noopener"><span class="cell__icon">${icon('external', 18)}</span><span class="cell__main cell__title">IMDb öffnen</span></a>` : ''}
       ${p.tmdbId ? html`<a class="cell" href="https://www.themoviedb.org/person/${p.tmdbId}" target="_blank" rel="noopener"><span class="cell__icon">${icon('external', 18)}</span><span class="cell__main cell__title">TMDB öffnen</span></a>` : ''}
       ${canFetch && p.fetchedAt ? html`<button class="cell" data-action="reload"><span class="cell__icon">${icon('refresh', 18)}</span><span class="cell__main cell__title">Profil aktualisieren</span></button>` : ''}

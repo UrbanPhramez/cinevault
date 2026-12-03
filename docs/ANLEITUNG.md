@@ -13,7 +13,7 @@ CINEVAULT ist eine reine statische Website. Es wird nichts gebaut und nichts ins
 4. Öffne **Settings → Pages**. Wähle unter *Build and deployment* die Quelle **Deploy from a branch**, dann den Branch `main` und den Ordner `/ (root)`. Speichere.
 5. Nach 1–2 Minuten ist die App erreichbar unter `https://<dein-name>.github.io/cinevault/`.
 
-**Updates einspielen:** Geänderte Dateien erneut hochladen. Die App erkennt neue Versionen selbst und zeigt „Neue Version verfügbar – Aktualisieren“. Deine Daten bleiben dabei erhalten.
+**Updates einspielen:** Im Repository auf **Add file → Upload files** gehen, den *Inhalt* des neuen Ordners `cinevault` hineinziehen und **Commit changes** klicken. Vorhandene Dateien werden dabei ersetzt, neue kommen hinzu. Die App erkennt neue Versionen selbst und zeigt „Neue Version verfügbar – Aktualisieren“. Deine Daten bleiben dabei erhalten.
 
 > Wer am Code arbeitet: Nach Änderungen an Dateien in `js/`, `css/`, `icons/` oder `index.html` einmal `node tools/build-sw.mjs` ausführen. Das aktualisiert die Offline-Dateiliste und die Version in `sw.js`.
 
@@ -97,3 +97,36 @@ Die Schlüssel stehen nie im Quellcode und nicht im GitHub-Repository. Sie liege
   - Beim Erhalt der 4K-Edition fragt die App, ob die Blu-ray im Bestand bleibt.
   - Die App behauptet nie von selbst, dass eine 4K-Edition existiert.
 - **Zur Prüfung:** Hier landen unklare Angaben aus dem Import, z. B. „Buchausgabe“ bei Moonwalker (Mediabook ja oder nein?), sowie mehrdeutige Treffer bei der Filmzuordnung.
+
+## 6. Neu in Version 1.1
+
+### Wunschliste teilen
+Gehe zu **Wünsche → Teilen-Symbol oben rechts**. Optional trägst du deinen Namen ein und wählst aus, ob 4K-Upgrades und bereits Bestelltes mitgeschickt werden.
+- **Als Link teilen**: Der Empfänger sieht eine schön gestaltete Nur-Lese-Seite mit Covern und Shop-Knöpfen.
+  - Er braucht kein Konto und sieht nichts von deiner übrigen Sammlung.
+  - Die Wunschliste steckt komprimiert im Link selbst, es wird nichts hochgeladen.
+  - Der Link zeigt den Stand beim Teilen. Nach Änderungen teilst du einfach erneut.
+- **Als Text teilen**: eine nummerierte Liste mit Format, Edition und Priorität für iMessage oder WhatsApp, optional mit allen Shop-Links.
+- **Als CSV-Datei**: für Tabellenkalkulationen.
+
+### Shop-Links
+Jeder Wunsch hat Knöpfe für **medimops, Amazon, MediaMarkt und Saturn**.
+- Sie öffnen die Suche des Shops nach Titel, Format, Staffeln und Editionswunsch, z. B. „Interstellar 4K UHD Steelbook“.
+- Für eine bestimmte Edition trägst du im Wunsch einen **eigenen Produktlink** ein. Er erscheint dann als goldener Knopf „Mein Link“.
+- Live-Preise gibt es nicht: Keiner dieser Shops bietet dafür eine kostenlose, erlaubte Schnittstelle.
+- Ändert ein Shop sein Adressformat, passt du es unter **Einstellungen → Shops für die Wunschliste** an. Dort lassen sich einzelne Shops auch ausblenden.
+
+### Für dich (Geschmacksprofil und Vorschläge)
+Zu finden unter **Übersicht → Für dich** oder **Mehr → Für dich**.
+- **Profil:** Es wird lokal aus deinem Bestand berechnet. Eigene Bewertungen, Favoriten, „Erneut ansehen“ und Sichtungen zählen stärker. Schwach bewertete Filme gelten als Abneigung.
+- **Neue Vorschläge:** Mit TMDB-Schlüssel tippst du auf **Vorschläge laden**.
+  - Das kostet etwa 25 Anfragen, die nur auf deinen Wunsch gestellt werden.
+  - Jeder Vorschlag nennt seinen Grund, z. B. „Weil du „Gladiator“ magst · Musik: Hans Zimmer · Drama & Historie“.
+  - Mit Herz kommt er auf die Wunschliste, mit „Besitze ich“ in die Sammlung, mit ✕ wird er nie wieder vorgeschlagen.
+- **Aus deinem Regal:** ungesehene eigene Titel, die besonders gut zu deinem Profil passen. Das funktioniert auch offline.
+
+### Wikipedia und Besetzung
+- **Filmdetail:** Unter „Links & Trailer“ führt **Wikipedia** direkt zum deutschen Artikel, sonst zum englischen. Mit **Besetzung & Stab** siehst du alle Mitwirkenden, jeweils mit Wikipedia-Knopf: Regie, Filmmusik, Drehbuch, Produktion, Kamera, Schnitt und die komplette Besetzung.
+- **Personenprofile:** Auch hier gibt es einen Wikipedia-Knopf.
+- **Wie genau der Link ist:** Er ist exakt, sobald TMDB die Wikidata-Kennung geliefert hat. Bei Filmen geschieht das beim Metadatenabgleich, bei Personen beim ersten Öffnen ihres Profils. Davor öffnet sich die Wikipedia-Suche mit dem Namen.
+- **Bereits abgeglichene Filme:** Sie erhalten die Kennung beim nächsten **Metadaten aktualisieren**.

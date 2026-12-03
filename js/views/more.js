@@ -38,6 +38,7 @@ export function render(root) {
       ${link('#/boxsets', 'box', 'Boxsets', 'Physische Sammlungen mehrerer Werke', fmtNumber(state.boxsets.size))}
       ${link('#/collection?type=series', 'tv', 'Serien & Staffeln', '', fmtNumber(series))}
       ${link('#/upgrades', 'upgrade', '4K-Upgrades', 'Titel, die du nur auf Blu-ray besitzt', fmtNumber(upgrades))}
+      ${link('#/foryou', 'sparkle', 'Für dich', 'Geschmacksprofil und Filmvorschläge')}
       ${link('#/tonight', 'dice', 'Was schaue ich heute?', 'Zufällige Auswahl aus deinem Bestand')}
       ${link('#/review', 'alert', 'Zur Prüfung', 'Importhinweise und Filmzuordnungen', review ? fmtNumber(review) : '')}
       ${link('#/info', 'info', 'Über CINEVAULT', `Version ${APP_VERSION} · Quellen · Datenschutz · Installation`)}

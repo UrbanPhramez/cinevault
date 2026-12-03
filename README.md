@@ -11,6 +11,11 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
 - **Deine Sammlung ist schon drin**: Die Datei `data/filmsammlung.txt` wird beim ersten Start vollständig übernommen. Das sind 123 Filme und 5 Serien in 130 Editionen, davon 105 Blu-ray und 25 4K UHD.
 - **Optionale Online-Daten**: Mit kostenlosen Schlüsseln für TMDB (Cover, Besetzung, Stab, Reihen, Staffeln, Trailer) und OMDb (echte IMDb-Bewertungen) lassen sich Daten ergänzen.
 - **Datensicherung**: vollständige JSON-Backups (z. B. in iCloud Drive) sowie Export als CSV oder TXT.
+- **Neu in 1.1**:
+  - Teilbare Wunschliste als Link mit Nur-Lese-Ansicht, als Text oder als CSV.
+  - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
+  - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
+  - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
 
 ## Schnellstart
 
@@ -40,7 +45,7 @@ sw.js                   Service Worker (generiert aus sw.template.js)
 css/                    base (Tokens) · layout · components · views
 js/app.js               Start, Router, Erststart-Import
 js/core/                db (IndexedDB) · repo (Datenzugriff) · model · status · search · query · stats · prefs · util
-js/services/            tmdb · omdb · enrich · importer · backup · barcode · images · http
+js/services/            tmdb · omdb · enrich · importer · backup · barcode · images · http · links · share · recommend
 js/ui/                  dom (sicheres Templating) · icons · components
 js/views/               je eine Datei pro Ansicht
 data/filmsammlung.txt   Startbestand

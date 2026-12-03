@@ -109,3 +109,8 @@
   .app > .view { min-width: 0; }
   .backdrop-hero { height: min(42vw, 460px); }
 }
+
+/* Nur-Lese-Ansicht einer geteilten Wunschliste */
+body.shared-mode .tabbar, body.shared-mode .sidebar, body.shared-mode .fab { display: none !important; }
+body.shared-mode .app { display: block; }
+body.shared-mode .view { max-width: 760px; padding-bottom: 48px; }

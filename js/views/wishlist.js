@@ -1,7 +1,10 @@
 // Wunschliste & Kaufplanung
 import { html, render as paint, on, raw, formData } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { topbar, pageTitle, cover, formatBadge, empty, openSheet, toast, confirmDialog, segmented, bindSegmented, priorityBars, hydrateImages, pageHead, tmdbImg, formatPills } from '../ui/components.js';
+import { topbar, pageTitle, cover, formatBadge, empty, openSheet, toast, confirmDialog, segmented, bindSegmented, priorityBars, hydrateImages, pageHead, tmdbImg, formatPills, shopButtons, openShopSheet } from '../ui/components.js';
+import { settings, setSetting } from '../core/repo.js';
+import { buildPayload, shareUrl, shareText } from '../services/share.js';
+import { download as dl } from '../core/util.js';
 import { touchWork } from '../core/repo.js';
 import { searchWorks } from '../core/search.js';
 import { state, idx, commit } from '../core/repo.js';
@@ -28,7 +31,7 @@ export function openWishEditor({ workId }) {
     title: ex && ex.status !== 'bought' ? 'Wunsch bearbeiten' : 'Auf die Wunschliste', full: isTv,
     primary: { label: 'Sichern', onClick: async ({ el }) => {
       const d = formData(el.querySelector('form'));
-      await commit([{ store: 'wishlist', put: { ...item, format: d.format, editionWish: d.editionWish.trim(), priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: d.notes.trim(), status: d.status, seasons: (d.seasons || []).map(Number), updatedAt: nowISO() } }]);
+      await commit([{ store: 'wishlist', put: { ...item, format: d.format, editionWish: d.editionWish.trim(), priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: d.notes.trim(), shopUrl: /^https?:\/\//i.test(d.shopUrl.trim()) ? d.shopUrl.trim() : '', status: d.status, seasons: (d.seasons || []).map(Number), updatedAt: nowISO() } }]);
       toast('Wunschliste aktualisiert.', { check: true });
     } },
     content: html`<form onsubmit="return false"><p class="t-caption" style="margin-bottom:14px">${w.title}${w.year ? ` (${w.year})` : ''}</p>
@@ -40,6 +43,7 @@ export function openWishEditor({ workId }) {
         <div class="field"><label>Wunschpreis (€)</label><input class="input" name="targetPrice" inputmode="decimal" value="${item.targetPrice != null ? String(item.targetPrice).replace('.', ',') : ''}"></div>
       </div>
       <div class="field" style="margin-top:14px"><label>Status</label><select class="input" name="status"><option value="wanted" ${raw(item.status === 'wanted' ? 'selected' : '')}>Gewünscht</option><option value="ordered" ${raw(item.status === 'ordered' ? 'selected' : '')}>Bestellt</option></select></div>
+      <div class="field" style="margin-top:14px"><label>Eigener Produktlink (optional)</label><input class="input" name="shopUrl" inputmode="url" placeholder="https://… z. B. bestimmte Edition bei medimops" value="${item.shopUrl || ''}"><span class="hint">Für eine bestimmte Edition. Ohne Link gibt es Suchknöpfe für medimops, Amazon, MediaMarkt und Saturn.</span></div>
       <div class="field" style="margin-top:14px"><label>Notizen</label><textarea class="input" name="notes" rows="3">${item.notes || ''}</textarea></div>
       ${ex && ex.status !== 'bought' ? html`<button type="button" class="btn btn-danger btn-block" style="margin-top:22px" data-action="remove">${icon('trash', 18)}Von der Wunschliste entfernen</button>` : ''}
     </form>`,
@@ -87,7 +91,7 @@ function row(item) {
       ${item.editionWish || item.seasons?.length || o.owned ? html`<div class="row__extra">${[item.editionWish, item.seasons?.length ? seasonsLabel(item.seasons) : null, o.owned ? `bereits vorhanden: ${o.formats.map(f => FORMATS[f].label).join(', ')}` : null].filter(Boolean).join(' · ')}</div>` : ''}
     </a>
     <div class="row__end">
-      ${item.status !== 'bought' ? html`<button class="icon-btn" data-edit="${w.id}" aria-label="Bearbeiten">${icon('edit', 18)}</button><button class="icon-btn" data-buy="${item.id}" aria-label="Gekauft – in die Sammlung">${icon('check2', 20)}</button>` : ''}
+      ${item.status !== 'bought' ? html`<button class="icon-btn" data-shop="${item.id}" aria-label="Kaufen">${icon('cart', 19)}</button><button class="icon-btn" data-edit="${w.id}" aria-label="Bearbeiten">${icon('edit', 18)}</button><button class="icon-btn" data-buy="${item.id}" aria-label="Gekauft – in die Sammlung">${icon('check2', 20)}</button>` : ''}
     </div>
   </div>`;
 }
@@ -101,6 +105,7 @@ function heroWish(item) {
       <div style="padding:${w.backdropPath ? 110 : 40}px 16px 16px;color:#F2F0EB"><div class="feature__title">${w.title}</div>
         <div class="feature__meta">${[w.year, `Gewünschtes Format: ${FORMATS[item.format]?.label || '–'}`, item.editionWish].filter(Boolean).join(' · ')}</div></div>
     </a>
+    <div style="margin:14px 0 4px">${shopButtons({ title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl })}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 2px">
       <span class="t-small t-muted">Priorität</span><span class="pill ${item.priority === 1 ? 'pill-gold' : ''}">${['', 'Hoch', 'Mittel', 'Niedrig'][item.priority] || 'Mittel'}</span>
     </div>
@@ -115,7 +120,7 @@ function upgradeCard(w) {
     <a href="#/work/${w.id}">${cover(w)}</a>
     <div style="min-width:0"><a class="t-head t-clip" style="display:block" href="#/work/${w.id}">${w.title}</a><div class="t-caption">${w.year || ''}${w.upgrade?.availability === 'confirmed' ? ' · 4K UHD erschienen' : ''}</div>
       <div class="pills" style="margin-top:8px"><span class="pill">Blu-ray</span><span class="t-gold">${icon('arrowRight', 16)}</span><span class="pill pill-gold">4K UHD</span>${st === 'ordered' ? html`<span class="pill pill-warn">bestellt</span>` : ''}</div>
-      <div class="btn-row" style="margin-top:10px">${st !== 'ordered' ? html`<button class="btn btn-sm btn-ghost" data-up-order="${w.id}">Bestellt</button>` : ''}<button class="btn btn-sm btn-gold" data-up-got="${w.id}">4K erhalten</button></div>
+      <div class="btn-row" style="margin-top:10px">${st !== 'ordered' ? html`<button class="btn btn-sm btn-ghost" data-up-order="${w.id}">Bestellt</button>` : ''}<button class="btn btn-sm btn-ghost" data-up-shop="${w.id}">${icon('cart', 15)}Kaufen</button><button class="btn btn-sm btn-gold" data-up-got="${w.id}">4K erhalten</button></div>
     </div></div>`;
 }
 
@@ -131,7 +136,7 @@ export function render(root) {
   const rest = open.filter(x => x !== hero);
   paint(root, html`
     ${topbar({ title: 'Wunschliste' })}
-    ${pageHead({ eyebrow: 'Als Nächstes', title: 'Wunschliste', plus: true, plusTarget: 'wish', end: html`<button class="round-btn" data-action="export" aria-label="Wunschliste exportieren">${icon('share', 18)}</button>` })}
+    ${pageHead({ eyebrow: 'Als Nächstes', title: 'Wunschliste', plus: true, plusTarget: 'wish', end: html`<button class="round-btn" data-action="share" aria-label="Wunschliste teilen">${icon('share', 18)}</button>` })}
     ${segmented('tab', [{ value: 'wishes', label: `Wünsche  ${open.length}` }, { value: 'upgrades', label: `4K-Upgrades  ${upgrades.length}` }], tab)}
     <div style="margin-top:18px">
     ${tab === 'wishes' ? html`
@@ -160,6 +165,9 @@ export function render(root) {
     on(root, 'click', '[data-up-got]', (e, b) => openEditionEditor({ workId: b.dataset.upGot, preset: { format: 'uhd' } })),
     on(root, 'click', '[data-action=add-upgrade]', () => openUpgradePicker()),
     on(root, 'click', '[data-edit]', (e, b) => openWishEditor({ workId: b.dataset.edit })),
+    on(root, 'click', '[data-shop]', (e, b) => { const it = state.wishlist.get(b.dataset.shop); const w = state.works.get(it.workId); openShopSheet({ title: w.title, format: it.format, editionWish: it.editionWish, seasons: it.seasons, shopUrl: it.shopUrl }); }),
+    on(root, 'click', '[data-up-shop]', (e, b) => { const w = state.works.get(b.dataset.upShop); openShopSheet({ title: w.title, format: 'uhd' }); }),
+    on(root, 'click', '[data-action=share]', () => openShareSheet(open)),
     on(root, 'click', '[data-buy]', (e, b) => {
       const item = state.wishlist.get(b.dataset.buy);
       openEditionEditor({ workId: item.workId, preset: { format: item.format, label: item.editionWish || '', seasons: item.seasons || [] } });
@@ -216,4 +224,55 @@ function openUpgradePicker() {
       });
     },
   });
+}
+
+/** Teilen: als Link (Nur-Lese-Ansicht), als Text oder als CSV */
+function openShareSheet(open) {
+  openSheet({
+    title: 'Wunschliste teilen',
+    content: html`<form onsubmit="return false">
+      <div class="field"><label>Dein Name (optional)</label><input class="input" name="name" value="${settings.shareName || ''}" placeholder="z. B. Dominik"></div>
+      <label class="check" style="margin-top:10px"><input type="checkbox" name="upgrades" checked>Gewünschte 4K-Upgrades einschließen</label>
+      <label class="check"><input type="checkbox" name="ordered">Bereits bestellte Titel einschließen</label>
+      <label class="check"><input type="checkbox" name="shops">Shop-Links in den Text aufnehmen</label>
+      <div class="btn-row" style="flex-direction:column;margin-top:16px">
+        <button class="btn btn-primary" data-do="link">${icon('share', 18)}Als Link teilen</button>
+        <button class="btn" data-do="text">Als Text teilen</button>
+        <button class="btn btn-ghost" data-do="copy">Link kopieren</button>
+        <button class="btn btn-ghost" data-do="csv">Als CSV-Datei</button>
+      </div>
+      <p class="hint" style="margin-top:12px">Der Link enthält die Wunschliste selbst (Titel, Format, Edition, Priorität). Empfänger sehen eine Nur-Lese-Ansicht mit Covern und Shop-Knöpfen – ohne Konto und ohne Zugriff auf deine übrige Sammlung. Es wird nichts auf einen Server hochgeladen.</p>
+    </form>`,
+    onMount(el, close) {
+      on(el, 'click', '[data-do]', async (e, b) => {
+        const f = el.querySelector('form');
+        const name = f.name.value.trim();
+        await setSetting('shareName', name, { silent: true });
+        const payload = buildPayload({ name, includeOrdered: f.ordered.checked, includeUpgrades: f.upgrades.checked });
+        if (!payload.i.length) { toast('Keine Einträge zum Teilen.', { tone: 'warn' }); return; }
+        const url = await shareUrl(payload);
+        const title = name ? `Wunschliste von ${name}` : 'Meine Film-Wunschliste';
+        const mode = b.dataset.do;
+        try {
+          if (mode === 'link') {
+            if (navigator.share) await navigator.share({ title, text: `${title} (${payload.i.length} Titel)`, url });
+            else { await navigator.clipboard.writeText(url); toast('Link kopiert.', { check: true }); }
+          } else if (mode === 'text') {
+            const text = shareText(payload, { url, withShops: f.shops.checked });
+            if (navigator.share) await navigator.share({ title, text });
+            else { await navigator.clipboard.writeText(text); toast('Text kopiert.', { check: true }); }
+          } else if (mode === 'copy') {
+            await navigator.clipboard.writeText(url); toast('Link kopiert.', { check: true });
+          } else {
+            const rows = ['Titel;Jahr;Format;Edition;Staffeln;Priorität;Status;Eigener Link'];
+            for (const it of payload.i) rows.push([it.t, it.y || '', FORMATS[it.f]?.label || '', it.e, seasonsLabel(it.s || []), ['', 'Hoch', 'Mittel', 'Niedrig'][it.p], it.up ? '4K-Upgrade' : it.o ? 'Bestellt' : 'Gewünscht', it.u].map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';'));
+            const r = await saveFile(new Blob(['\uFEFF' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'cinevault-wunschliste.csv');
+            if (r !== 'aborted') toast('Wunschliste exportiert.');
+          }
+          close();
+        } catch (err) { if (err.name !== 'AbortError') toast('Teilen nicht möglich: ' + err.message, { tone: 'err' }); }
+      });
+    },
+  });
+  void open; void dl;
 }

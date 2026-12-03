@@ -10,6 +10,7 @@ import * as omdb from '../services/omdb.js';
 import { job, onJob, startEnrichment, stopEnrichment, refreshRatings, pendingWorks } from '../services/enrich.js';
 import { settings, setSetting } from '../core/repo.js';
 import { renderRoute } from '../app.js';
+import { DEFAULT_SHOPS } from '../services/links.js';
 
 export const keepOnChange = true;
 let rootRef = null;
@@ -84,6 +85,13 @@ function draw(root, query = {}) {
     <div id="job-panel">${jobPanel()}</div>
     <p class="hint" style="margin:10px 4px 0">Es finden keine automatischen Hintergrundanfragen statt – Abgleiche starten nur auf deinen Wunsch.</p>
 
+    <div class="group-title t-label">Shops für die Wunschliste</div>
+    <div class="panel">
+      <p class="t-caption" style="margin-bottom:10px">Die Knöpfe öffnen die Suche des Shops nach Titel und Format. <code>{q}</code> steht für den Suchbegriff. Ändert ein Shop sein Adressformat, kannst du es hier anpassen.</p>
+      ${DEFAULT_SHOPS.map(sh => html`<div class="field" style="margin-top:10px"><label style="display:flex;justify-content:space-between;align-items:center"><span>${sh.name}</span><span class="check" style="min-height:0;font-size:13px"><input type="checkbox" data-shop-on="${sh.key}" ${raw((settings.shopsDisabled || []).includes(sh.key) ? '' : 'checked')}>anzeigen</span></label><input class="input key-input" data-shop-url="${sh.key}" value="${(settings.shopTemplates || {})[sh.key] || sh.url}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`)}
+      <button class="btn btn-sm btn-ghost" style="margin-top:12px" data-action="shops-reset">Standardadressen wiederherstellen</button>
+    </div>
+
     <div class="group-title t-label">Weitere</div>
     <div class="group">
       <a class="cell" href="#/data"><span class="cell__icon">${icon('database', 18)}</span><span class="cell__main cell__title">Daten & Backup</span>${icon('chevronRight', 18)}</a>
@@ -128,6 +136,17 @@ export function render(root, params, query) {
     on(root, 'click', '[data-action=ratings]', () => refreshRatings()),
     on(root, 'click', '[data-action=stop]', () => stopEnrichment()),
     onJob(() => onData()),
+    on(root, 'change', '[data-shop-url]', async (e, i) => {
+      const v = i.value.trim();
+      if (!/^https:\/\/.+\{q\}/.test(v)) { toast('Die Adresse muss mit https:// beginnen und {q} enthalten.', { tone: 'warn' }); return; }
+      await setSetting('shopTemplates', { ...(settings.shopTemplates || {}), [i.dataset.shopUrl]: v }, { silent: true }); toast('Gespeichert.');
+    }),
+    on(root, 'change', '[data-shop-on]', async (e, i) => {
+      const off = new Set(settings.shopsDisabled || []);
+      if (i.checked) off.delete(i.dataset.shopOn); else off.add(i.dataset.shopOn);
+      await setSetting('shopsDisabled', [...off], { silent: true });
+    }),
+    on(root, 'click', '[data-action=shops-reset]', async () => { await setSetting('shopTemplates', {}, { silent: true }); await setSetting('shopsDisabled', [], { silent: true }); renderRoute({ keepScroll: true }); toast('Standardadressen wiederhergestellt.'); }),
   ];
   return () => { offs.forEach(f => f()); rootRef = null; };
 }

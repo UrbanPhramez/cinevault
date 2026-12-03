@@ -90,7 +90,7 @@
   padding: 12% 10% 10%; background: radial-gradient(120% 80% at 50% 0%, #262421 0%, #141414 60%, #0d0d0d 100%);
 }
 :root[data-theme="light"] .cover-type { background: radial-gradient(120% 80% at 50% 0%, #fff 0%, #eeeae2 70%); }
-.cover-type__title { font: 600 clamp(11px, 1em, 18px)/1.18 var(--font-display); letter-spacing: -.01em; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; word-break: break-word; hyphens: auto; }
+.cover-type__title { font: 600 clamp(5px, 1em, 18px)/1.18 var(--font-display); letter-spacing: -.01em; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; word-break: break-word; hyphens: auto; }
 .cover-type__line { width: 26%; height: 1px; background: var(--gold); opacity: .7; margin: 8% 0; }
 .cover-type__year { font-size: .78em; letter-spacing: .18em; color: var(--text-3); }
 .cover-badges { position: absolute; left: 6px; bottom: 6px; display: flex; gap: 4px; z-index: 2; }
@@ -408,3 +408,15 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 
 .icon-btn.glass.on, .icon-btn.on { color: var(--gold-2); }
 .card-block[href], a.card-block { color: inherit; }
+
+/* Platzhalter-Cover: Jahreszahl nicht unter Format-Abzeichen; sehr kleine Cover ohne Zierlinie/Jahr */
+.cover:has(.cover-badges) .cover-type__year { display: none; }
+.row .cover .cover-type__year, .row--compact .cover .cover-type__line, .row .cover .cover-type__line { display: none; }
+.row .cover .cover-type { padding: 10% 8%; }
+.row .cover .cover-type__title { -webkit-line-clamp: 4; hyphens: auto; }
+.shop-row .btn { min-height: 32px; padding: 0 11px; font-size: 13px; }
+code { font-family: var(--font-mono); font-size: .92em; color: var(--gold-2); }
+
+.sheet .row, .sheet .card { content-visibility: visible; }
+.rec-card { position: relative; padding-right: 44px; }
+.rec-card__dismiss { position: absolute; top: 6px; right: 6px; width: 36px; height: 36px; color: var(--text-3); }

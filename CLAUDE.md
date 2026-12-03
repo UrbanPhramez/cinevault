@@ -21,7 +21,17 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.0.0, 03.12.2026)
+## Projektstand (Version 1.1.0, 03.12.2026)
+
+### Neu in 1.1.0
+- **Teilbare Wunschliste:** als Link mit Nur-Lese-Ansicht `#/shared` (Daten im Link, `shared-mode` ohne Import und Navigation), als Text oder als CSV.
+- **Shop-Knöpfe:** medimops, Amazon, MediaMarkt und Saturn als Such-Links, in den Einstellungen anpassbar. Eigener Produktlink pro Wunsch (`wishlist.shopUrl`). „Kaufen“ erscheint auf der Detailseite bei Wunsch oder gewünschtem Upgrade.
+- **„Für dich“ (`#/foryou`):** lokales Geschmacksprofil, TMDB-Empfehlungen gewichtet mit Begründung, Ablehnen-Liste, „Aus deinem Regal“.
+- **Wikipedia:** `work.wikidataId` und `person.wikidataId` aus TMDB `external_ids`. Wikipedia-Links auf Detailseite und Personenprofil; Sheet „Besetzung & Stab“ mit allen Mitwirkenden.
+- **Platzhalter-Cover:** Titelgröße bei kleinen Covern korrigiert; die Jahreszahl überlagert keine Abzeichen mehr.
+- **Startdatei optional:** Fehlt `data/filmsammlung.txt`, startet die App leer, und der Offline-Modus funktioniert trotzdem.
+
+### Stand 1.0.0
 
 ### Umgesetzt
 - **App-Grundlage:**
@@ -58,6 +68,7 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 ### Offen / nächste Schritte
 1. Echter Test mit eigenen TMDB/OMDb-Schlüsseln. Bisher wurden simulierte API-Antworten getestet, siehe `docs/ARCHITEKTUR.md`.
 2. Barcode-Scanner auf dem iPhone mit echter Disc testen.
+2a. Shop-Such-Links (v. a. medimops) und Wikipedia-Weiterleitung mit echten Daten prüfen.
 3. Das offizielle TMDB-Logo in „Über CINEVAULT“ einbinden.
 4. Optional: englische Oberfläche (Texte auslagern).
 5. Optional: Sichtungsstatistik im Zeitverlauf, Druckansicht der Wunschliste.
