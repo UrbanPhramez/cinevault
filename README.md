@@ -1,0 +1,58 @@
+# CINEVAULT – Personal Movie Archive
+
+Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: Blu-ray, 4K UHD, Serien, Filmreihen, Boxsets und Sondereditionen. Primär für das iPhone gestaltet, läuft aber auch auf iPad, Mac und in jedem modernen Browser.
+
+*Meine Sammlung. Meine Filme. Mein Kino.*
+
+## Auf einen Blick
+
+- **Keine laufenden Kosten**: Es ist eine statische Website ohne Server, ohne Build-Prozess und ohne Abhängigkeiten zur Laufzeit. Gehostet wird kostenlos, z. B. auf GitHub Pages.
+- **Offline-fähig**: Sammlung, Bestandsprüfung, Suche, Filter, Statistik und manuelles Hinzufügen funktionieren ohne Internet.
+- **Deine Sammlung ist schon drin**: Die Datei `data/filmsammlung.txt` wird beim ersten Start vollständig übernommen. Das sind 123 Filme und 5 Serien in 130 Editionen, davon 105 Blu-ray und 25 4K UHD.
+- **Optionale Online-Daten**: Mit kostenlosen Schlüsseln für TMDB (Cover, Besetzung, Stab, Reihen, Staffeln, Trailer) und OMDb (echte IMDb-Bewertungen) lassen sich Daten ergänzen.
+- **Datensicherung**: vollständige JSON-Backups (z. B. in iCloud Drive) sowie Export als CSV oder TXT.
+
+## Schnellstart
+
+| Ziel | Anleitung |
+|---|---|
+| App kostenlos veröffentlichen (GitHub Pages) | [docs/ANLEITUNG.md § 1](docs/ANLEITUNG.md#1-kostenlos-veröffentlichen-github-pages) |
+| Auf dem iPhone installieren | [docs/ANLEITUNG.md § 2](docs/ANLEITUNG.md#2-auf-dem-iphone-installieren) |
+| API-Schlüssel einrichten (TMDB, OMDb) | [docs/ANLEITUNG.md § 3](docs/ANLEITUNG.md#3-kostenlose-api-schlüssel) |
+| Backup und Wiederherstellung | [docs/ANLEITUNG.md § 4](docs/ANLEITUNG.md#4-backup-und-wiederherstellung) |
+| Architektur, Datenmodell, Entscheidungen | [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md) |
+| Projektstand und nächste Schritte | [CLAUDE.md](CLAUDE.md) |
+
+Lokal ausprobieren (Service Worker und Kamera brauchen `localhost` oder HTTPS):
+
+```bash
+cd cinevault
+python3 -m http.server 8080
+# → http://localhost:8080
+```
+
+## Projektstruktur
+
+```
+index.html              App-Hülle, iOS-Meta-Tags, Startbildschirme
+manifest.webmanifest    PWA-Manifest
+sw.js                   Service Worker (generiert aus sw.template.js)
+css/                    base (Tokens) · layout · components · views
+js/app.js               Start, Router, Erststart-Import
+js/core/                db (IndexedDB) · repo (Datenzugriff) · model · status · search · query · stats · prefs · util
+js/services/            tmdb · omdb · enrich · importer · backup · barcode · images · http
+js/ui/                  dom (sicheres Templating) · icons · components
+js/views/               je eine Datei pro Ansicht
+data/filmsammlung.txt   Startbestand
+vendor/zxing.min.js     Barcode-Erkennung (Apache 2.0)
+icons/                  App-Icons, Favicons, iOS-Startbildschirme
+tools/build-sw.mjs      erzeugt sw.js (nur bei Code-Änderungen nötig)
+tests/                  Node-Test für den Import
+```
+
+## Quellen und Lizenzen
+
+- Filmdaten und Bilder stammen von **The Movie Database (TMDB)**. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- IMDb-Bewertungen kommen über die **OMDb API**. IMDb ist eine Marke von IMDb.com, Inc.
+- **ZXing** für JavaScript steht unter der Apache License 2.0 (`vendor/ZXING-LICENSE.txt`).
+- Privates, nicht-kommerzielles Projekt.

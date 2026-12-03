@@ -1,0 +1,133 @@
+// Einstellungen: Darstellung, Sprache, Datenquellen (API-Schlüssel), Verweise
+import { html, render as paint, on, raw } from '../ui/dom.js';
+import { icon } from '../ui/icons.js';
+import { topbar, pageTitle, segmented, bindSegmented, switchEl, toast, notice } from '../ui/components.js';
+import { pref, setPref } from '../core/prefs.js';
+import { SORTS } from '../core/query.js';
+import { fmtNumber, fmtDateTime } from '../core/util.js';
+import * as tmdb from '../services/tmdb.js';
+import * as omdb from '../services/omdb.js';
+import { job, onJob, startEnrichment, stopEnrichment, refreshRatings, pendingWorks } from '../services/enrich.js';
+import { settings, setSetting } from '../core/repo.js';
+import { renderRoute } from '../app.js';
+
+export const keepOnChange = true;
+let rootRef = null;
+
+function jobPanel() {
+  if (!job.running && !job.message) return '';
+  const pct = job.total ? Math.round((job.done / job.total) * 100) : 0;
+  return html`<div class="panel" style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><strong style="font-weight:600">${job.kind === 'ratings' ? 'IMDb-Bewertungen' : 'Metadatenabgleich'}</strong>${job.running ? html`<button class="btn btn-sm" data-action="stop">Unterbrechen</button>` : ''}</div>
+    ${job.running || job.total ? html`<div class="progress" style="margin-top:10px"><span style="width:${pct}%"></span></div><div class="t-caption" style="margin-top:6px">${job.done} / ${job.total}${job.current ? ` · ${job.current}` : ''}</div>` : ''}
+    ${job.kind === 'enrich' && (job.done || !job.running) ? html`<div class="t-caption" style="margin-top:4px">${job.matched} zugeordnet · ${job.ambiguous} mehrdeutig · ${job.notfound} nicht gefunden${job.errors ? ` · ${job.errors} Fehler` : ''}</div>` : ''}
+    ${job.message ? html`<div class="t-small" style="margin-top:8px">${job.message}</div>` : ''}
+  </div>`;
+}
+
+function statusOf(key) {
+  const s = settings[`${key}Status`];
+  if (!s) return html`<span class="api-status t-faint">Nicht getestet</span>`;
+  return s.ok ? html`<span class="api-status" style="color:var(--ok)">${icon('check2', 15)}Verbunden · ${fmtDateTime(s.at)}</span>` : html`<span class="api-status" style="color:var(--err)">${icon('alert', 15)}${s.message}</span>`;
+}
+
+function draw(root, query = {}) {
+  const q = omdb.quota();
+  const pending = pendingWorks().length;
+  paint(root, html`
+    ${topbar({ title: 'Einstellungen', back: true })}
+    ${pageTitle('Einstellungen')}
+
+    <div class="group-title t-label">Darstellung</div>
+    <div class="group">
+      <div class="cell cell--plain" style="flex-direction:column;align-items:stretch;gap:10px"><span class="cell__title">Erscheinungsbild</span>${segmented('theme', [{ value: 'dark', label: 'Dunkel' }, { value: 'light', label: 'Hell' }, { value: 'system', label: 'System' }], pref('theme'))}</div>
+      <div class="cell cell--plain" style="flex-direction:column;align-items:stretch;gap:10px"><span class="cell__title">Covergröße im Raster</span>${segmented('coverSize', [{ value: 's', label: 'Klein' }, { value: 'm', label: 'Mittel' }, { value: 'l', label: 'Groß' }], pref('coverSize'))}</div>
+      <div class="cell cell--plain" style="flex-direction:column;align-items:stretch;gap:10px"><span class="cell__title">Standardansicht der Sammlung</span>${segmented('collectionView', [{ value: 'grid', label: 'Raster' }, { value: 'compact', label: 'Kompakt' }, { value: 'detailed', label: 'Detailliert' }], pref('collectionView'))}</div>
+      <div class="cell cell--plain"><span class="cell__main cell__title">Standardsortierung</span><select class="input" style="width:auto;min-height:36px;padding:6px 34px 6px 10px" data-pref="sortBy">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${raw(pref('sortBy') === k ? 'selected' : '')}>${v}</option>`)}</select></div>
+      <div class="cell cell--plain" style="flex-direction:column;align-items:stretch;gap:10px"><span class="cell__title">Animationen</span>${segmented('motion', [{ value: 'system', label: 'System' }, { value: 'on', label: 'An' }, { value: 'off', label: 'Aus' }], pref('motion'))}<span class="hint">„System“ berücksichtigt die iOS-Einstellung „Bewegung reduzieren“.</span></div>
+    </div>
+
+    <div class="group-title t-label">Sprache</div>
+    <div class="group"><div class="cell cell--plain"><span class="cell__main"><span class="cell__title">Deutsch</span><div class="cell__sub">Oberfläche und bevorzugte Metadaten (Fallback: Englisch)</div></span>${icon('check', 20)}</div></div>
+    <p class="hint" style="margin:8px 4px 0">Eine englische Oberfläche ist noch nicht verfügbar.</p>
+
+    <div class="group-title t-label" id="api">Datenquellen</div>
+    ${query.s === 'api' ? html`<div style="margin-bottom:12px">${notice({ iconName: 'key', title: 'Kostenlose API-Schlüssel', body: 'Beide Schlüssel sind für private, nicht-kommerzielle Nutzung kostenlos. Sie werden nur auf diesem Gerät gespeichert und sind nicht Teil von Backups (außer du wählst es ausdrücklich).' })}</div>` : ''}
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong class="t-head">TMDB</strong>${statusOf('tmdb')}</div>
+      <p class="t-caption" style="margin-top:4px">Filmdaten, Cover, Besetzung, Stab, Filmreihen, Serien, Trailer.</p>
+      <div class="field" style="margin-top:12px"><label>API-Schlüssel (v3) oder Lese-Token (v4)</label><input class="input key-input" data-key="tmdbKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${pref('tmdbKey')}" placeholder="z. B. 8f3c…"></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn btn-sm" data-test="tmdb">Verbindung testen</button><button class="btn btn-sm btn-ghost" data-show="tmdbKey">Anzeigen</button></div>
+      <details style="margin-top:12px"><summary class="link" style="cursor:pointer">So erhältst du den Schlüssel</summary><ol class="hint" style="list-style:decimal;padding-left:18px;margin-top:8px;line-height:1.6">
+        <li>Kostenloses Konto auf <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a> anlegen und E-Mail bestätigen.</li>
+        <li>Unter <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Einstellungen → API</a> einen Schlüssel für „Developer“ (nicht-kommerziell) anfordern.</li>
+        <li>Den „API-Schlüssel“ oder das „API-Lesezugriffstoken“ kopieren und hier einfügen.</li></ol></details>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong class="t-head">OMDb (IMDb-Bewertungen)</strong>${statusOf('omdb')}</div>
+      <p class="t-caption" style="margin-top:4px">Echte IMDb-Bewertung und Stimmenzahl. Heute verwendet: ${fmtNumber(q.used)} von ${fmtNumber(q.limit)} Anfragen${q.blocked ? ' – Limit erreicht' : ''}.</p>
+      <div class="field" style="margin-top:12px"><label>API-Schlüssel</label><input class="input key-input" data-key="omdbKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${pref('omdbKey')}" placeholder="z. B. a1b2c3d4"></div>
+      <div class="field" style="margin-top:12px"><label>Eigenes Tageslimit (kostenlos: max. 1.000)</label><input class="input" data-num="omdbDailyLimit" inputmode="numeric" value="${pref('omdbDailyLimit')}"></div>
+      <div class="btn-row" style="margin-top:10px"><button class="btn btn-sm" data-test="omdb">Verbindung testen</button><button class="btn btn-sm btn-ghost" data-show="omdbKey">Anzeigen</button></div>
+      <details style="margin-top:12px"><summary class="link" style="cursor:pointer">So erhältst du den Schlüssel</summary><ol class="hint" style="list-style:decimal;padding-left:18px;margin-top:8px;line-height:1.6">
+        <li>Auf <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com/apikey.aspx</a> die Option „FREE (1,000 daily limit)“ wählen.</li>
+        <li>E-Mail-Adresse eintragen, den Aktivierungslink in der E-Mail bestätigen.</li>
+        <li>Den Schlüssel aus der E-Mail hier einfügen.</li></ol></details>
+    </div>
+
+    <div class="group-title t-label">Metadaten</div>
+    <div class="group">
+      <button class="cell" data-action="enrich" ${raw(tmdb.hasKey() ? '' : 'disabled')}><span class="cell__icon">${icon('refresh', 18)}</span><span class="cell__main"><span class="cell__title">Metadaten ergänzen</span><div class="cell__sub">${pending ? `${fmtNumber(pending)} Titel ausstehend · unterbrechbar & fortsetzbar` : 'Alle Titel abgeglichen'}</div></span></button>
+      <button class="cell" data-action="ratings" ${raw(omdb.hasKey() ? '' : 'disabled')}><span class="cell__icon">${icon('star', 18)}</span><span class="cell__main"><span class="cell__title">IMDb-Bewertungen aktualisieren</span><div class="cell__sub">Nur Bewertungen älter als ${pref('ratingMaxAgeDays')} Tage · Tageslimit wird eingehalten</div></span></button>
+      <div class="cell cell--plain"><span class="cell__main"><span class="cell__title">Cover offline speichern</span><div class="cell__sub">Lädt Cover beim Abgleich in den Offline-Speicher</div></span>${switchEl('prefetchImages', pref('prefetchImages'), 'data-switch')}</div>
+    </div>
+    <div id="job-panel">${jobPanel()}</div>
+    <p class="hint" style="margin:10px 4px 0">Es finden keine automatischen Hintergrundanfragen statt – Abgleiche starten nur auf deinen Wunsch.</p>
+
+    <div class="group-title t-label">Weitere</div>
+    <div class="group">
+      <a class="cell" href="#/data"><span class="cell__icon">${icon('database', 18)}</span><span class="cell__main cell__title">Daten & Backup</span>${icon('chevronRight', 18)}</a>
+      <a class="cell" href="#/info"><span class="cell__icon">${icon('info', 18)}</span><span class="cell__main cell__title">Informationen, Quellen & Datenschutz</span>${icon('chevronRight', 18)}</a>
+    </div>
+    <div class="group-title t-label">Backup-Erinnerung</div>
+    <div class="group"><div class="cell cell--plain"><span class="cell__main cell__title">Erinnern nach</span><select class="input" style="width:auto;min-height:36px;padding:6px 34px 6px 10px" data-pref-num="backupReminderDays">${[7, 14, 30, 60].map(v => html`<option value="${v}" ${raw(+pref('backupReminderDays') === v ? 'selected' : '')}>${v} Tagen</option>`)}</select></div></div>
+  `);
+}
+
+export function onData() { const p = rootRef?.querySelector('#job-panel'); if (p) paint(p, jobPanel()); }
+
+export function render(root, params, query) {
+  rootRef = root;
+  draw(root, query);
+  if (query.s === 'api') setTimeout(() => root.querySelector('#api')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+  const test = async (svc, btn) => {
+    const key = root.querySelector(`[data-key=${svc}Key]`).value.trim();
+    if (!key) { toast('Bitte zuerst einen Schlüssel eintragen.', { tone: 'warn' }); return; }
+    btn.disabled = true; btn.textContent = 'Teste …';
+    try {
+      await setPref(`${svc}Key`, key, { silent: true });
+      const ok = svc === 'tmdb' ? await tmdb.testKey(key) : await omdb.testKey(key);
+      await setSetting(`${svc}Status`, { ok, at: new Date().toISOString(), message: ok ? '' : 'Unerwartete Antwort' }, { silent: true });
+      toast(ok ? `${svc.toUpperCase()} verbunden.` : 'Test fehlgeschlagen.', { tone: ok ? 'ok' : 'err', check: ok });
+    } catch (e) {
+      await setSetting(`${svc}Status`, { ok: false, at: new Date().toISOString(), message: e.code === 'auth' ? 'Schlüssel ungültig' : e.code === 'offline' ? 'Offline' : e.message }, { silent: true });
+      toast(e.message, { tone: 'err' });
+    }
+    renderRoute({ keepScroll: true });
+  };
+  const offs = [
+    bindSegmented(root, async (name, v) => { await setPref(name, v); }),
+    on(root, 'change', '[data-pref]', async (e, s) => { await setPref(s.dataset.pref, s.value, { silent: true }); toast('Gespeichert.'); }),
+    on(root, 'change', '[data-pref-num]', async (e, s) => { await setPref(s.dataset.prefNum, +s.value, { silent: true }); toast('Gespeichert.'); }),
+    on(root, 'change', '[data-key]', async (e, i) => { await setPref(i.dataset.key, i.value.trim(), { silent: true }); await setSetting(`${i.dataset.key.replace('Key', '')}Status`, null, { silent: true }); toast('Schlüssel gespeichert (nur auf diesem Gerät).'); }),
+    on(root, 'change', '[data-num]', async (e, i) => { const v = Math.max(1, Math.min(1000, parseInt(i.value, 10) || 900)); i.value = v; await setPref(i.dataset.num, v, { silent: true }); }),
+    on(root, 'change', '[data-switch]', async (e, i) => { await setPref(i.name, i.checked, { silent: true }); }),
+    on(root, 'click', '[data-show]', (e, b) => { const i = root.querySelector(`[data-key=${b.dataset.show}]`); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Anzeigen' : 'Verbergen'; }),
+    on(root, 'click', '[data-test]', (e, b) => test(b.dataset.test, b)),
+    on(root, 'click', '[data-action=enrich]', () => startEnrichment()),
+    on(root, 'click', '[data-action=ratings]', () => refreshRatings()),
+    on(root, 'click', '[data-action=stop]', () => stopEnrichment()),
+    onJob(() => onData()),
+  ];
+  return () => { offs.forEach(f => f()); rootRef = null; };
+}

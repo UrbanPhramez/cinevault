@@ -1,0 +1,75 @@
+# CLAUDE.md – Arbeitsgrundlage für spätere Entwicklungssitzungen
+
+Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflichtenheft. Das Pflichtenheft ist „MASTERPROMPT – CINEVAULT“ v1.0, die visuelle Vorgabe ist das UI/UX-Konzept 01.0 vom 03.12.2026.
+
+## Unverrückbare Regeln (aus dem Pflichtenheft)
+- Keine laufenden Kosten, keine kostenpflichtigen APIs, Dienste oder Bibliotheken, kein eigener Server, keine Registrierung, kein Tracking, keine Werbung.
+- Keine erfundenen Filmdaten, keine geratenen Zuordnungen (EAN, TMDB, Staffeln, 4K-Verfügbarkeit). Unklares wird unter „Zur Prüfung“ vorgelegt.
+- Keine simulierten Daten in der App. Simulierte API-Antworten gibt es nur in Tests.
+- Werk ≠ Edition ≠ Exemplar. Ein Werk wird nur einmal gespeichert. Boxset-Inhalte werden nicht doppelt gezählt.
+- Die eigene Bewertung (0–10) bleibt strikt getrennt von der IMDb-Bewertung.
+- API-Schlüssel nie im Quellcode, nicht standardmäßig im Backup.
+- Designsystem: Farben aus `css/base.css` (Pflichtenheft 4.3), Systemschrift, Gold sparsam einsetzen, Pillen-Badges, Kopfzeile mit goldener Überzeile und rundem Plus-Knopf, kein schwebender Button.
+- `prefers-reduced-motion` beachten. Touch-Flächen mindestens 44 px.
+
+## Arbeitsweise
+- Kein Build-Prozess. ES-Module laufen direkt im Browser.
+- **Nach jeder Dateiänderung:** `node tools/build-sw.mjs`, sonst sieht der Offline-Cache die Änderung nicht.
+- Views exportieren `render(root, params, query)` und geben optional eine Cleanup-Funktion zurück. Für Neuzeichnen immer `renderRoute({ keepScroll: true })` aus `app.js` verwenden, nie `render()` rekursiv aufrufen.
+- Für HTML ausschließlich `html\`…\`` aus `js/ui/dom.js` verwenden (escaped automatisch). `raw()` nur für eigene, sichere Strings.
+- Schreibzugriffe nur über `repo.commit(ops)`. Das ist atomar, aktualisiert die Indizes und den Änderungszähler.
+- Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
+- Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
+
+## Projektstand (Version 1.0.0, 03.12.2026)
+
+### Umgesetzt
+- **App-Grundlage:**
+  - PWA mit Manifest, Standalone-Modus, iOS-Meta-Tags, Safe Areas, Apple Touch Icons aus dem gelieferten Motiv und 21 iOS-Startbildschirmen.
+  - Service Worker mit vollständigem Offline-Betrieb, getestet.
+  - Erststart-Import von `data/filmsammlung.txt`, getestet: 130 Einträge ergeben 123 Filme, 5 Serien, 130 Editionen (105 Blu-ray, 25 4K UHD).
+  - Die 13 Filmreihen aus dem Pflichtenheft werden als vorläufige Gruppen angelegt und beim TMDB-Abgleich verknüpft.
+- **Hauptbereiche:**
+  - Übersicht „Mein Kino.“
+  - Sammlung mit Raster, kompakter und detaillierter Liste, 13 Sortierungen, kombinierbaren Filtern und Suchfeld.
+  - Suche „Schon im Regal?“: offline, fehlertolerant, mit Personen, EAN, Barcode und optionaler, klar getrennter Online-Suche.
+- **Filme und Personen:**
+  - Filmdetail mit Regie und Filmmusik gleichrangig, Stab, vollständiger Besetzung, Editionen, Staffeln, Upgrade, Filmreihe, Sichtungen, Rezension, Details und Links/Trailern (keine automatische Wiedergabe).
+  - Personenprofile mit Filmen im Bestand und Filmografie; von dort auf die Wunschliste oder in die Sammlung.
+- **Sammlung verwalten:**
+  - Editionen mit allen Feldern aus dem Pflichtenheft und eigenem Coverfoto.
+  - Boxsets mit Übernahme vorhandener Editionen.
+  - Filmreihen mit automatischer Erkennung, Vollständigkeit, fehlenden Teilen und manueller Bearbeitung.
+  - Serien und Staffeln.
+- **Wünsche und Planung:**
+  - Wunschliste mit Reitern „Wünsche“ und „4K-Upgrades“, fehlenden Teilen von Filmreihen und fehlenden Staffeln.
+  - 4K-Upgrade-Verwaltung.
+  - „Was schaue ich heute?“
+- **Statistik, Einstellungen, Hinzufügen:**
+  - Statistiken.
+  - Einstellungen: Darstellung dunkel/hell/System, Covergröße, Ansicht, Sortierung, Animationen; API-Schlüssel mit Verbindungstest und Status; OMDb-Tageslimit; Backup-Erinnerung.
+  - Hinzufügen über TMDB-Suche, IMDb-Link, Barcode (BarcodeDetector oder ZXing) und manuell, jeweils mit Duplikatprüfung.
+  - Massenimport TXT/CSV/JSON mit Vorschau, Hinweisen und Duplikaterkennung.
+- **Daten:**
+  - Metadaten-Abgleich, unterbrechbar und fortsetzbar.
+  - „Zur Prüfung“.
+  - Backup als JSON (mit Fotos, optional mit Schlüsseln), CSV und TXT, gefilterte Exporte, Wiederherstellen (Zusammenführen oder Ersetzen mit Bestätigung), automatische Sicherheitskopien, Duplikatprüfung, Bild-Cache, Datenbankinfo, Alles löschen.
+
+### Offen / nächste Schritte
+1. Echter Test mit eigenen TMDB/OMDb-Schlüsseln. Bisher wurden simulierte API-Antworten getestet, siehe `docs/ARCHITEKTUR.md`.
+2. Barcode-Scanner auf dem iPhone mit echter Disc testen.
+3. Das offizielle TMDB-Logo in „Über CINEVAULT“ einbinden.
+4. Optional: englische Oberfläche (Texte auslagern).
+5. Optional: Sichtungsstatistik im Zeitverlauf, Druckansicht der Wunschliste.
+
+### Bekannte Fehler
+- Keine bekannt. Getestet: keine Konsolenfehler in allen Ansichten (iPhone 390 px, Querformat, Desktop 1280 px, hell und dunkel), kein horizontales Scrollen.
+
+### Technische Einschränkungen
+Siehe `docs/ARCHITEKTUR.md` → „Bekannte Einschränkungen“: kein Abgleich EAN → Film, keine IMDb-TSV-Datensätze, kein automatischer Sync, getrennter iOS-Speicher.
+
+### Offene Prüfhinweise aus dem Import (in der App unter „Zur Prüfung“)
+- „Michael Jackson’s Moonwalker“: „Special Edition (Buchausgabe)“ – ist es ein Mediabook? Ein Knopf zum Bestätigen ist vorhanden.
+- „Der König der Löwen“: „Diamond Edition“ wurde unverändert als Editionsbezeichnung übernommen.
+- „Band of Brothers“: „komplett“ ohne Staffelangabe; die Staffel wird nach dem TMDB-Abgleich zugeordnet.
+- „Karate Kid“ (1984 und 2010): gleicher Titel, zwei eigenständige Werke.
