@@ -3,6 +3,7 @@
 const VERSION = '__VERSION__';
 const APP_CACHE = `cv-app-${VERSION}`;
 const IMAGE_CACHE = 'cv-images-v1';
+const OCR_CACHE = 'cv-ocr-v1'; // Texterkennung (groß, wird erst bei Bedarf geladen und dann offline gespeichert)
 const PRECACHE = __PRECACHE__;
 const MAX_IMAGES = 4000;
 
@@ -53,6 +54,19 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== self.location.origin) return; // APIs (TMDB, OMDb) laufen direkt über das Netzwerk
+
+  // Texterkennung: beim ersten Gebrauch laden, danach aus dem Cache (offline nutzbar)
+  if (url.pathname.includes('/vendor/ocr/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(OCR_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
 
   // App-Navigation: immer die App-Hülle (Hash-Routing)
   if (req.mode === 'navigate') {

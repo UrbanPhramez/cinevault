@@ -10,6 +10,10 @@ import { saveUserImage, forgetImageUrl } from '../services/images.js';
 import * as db from '../core/db.js';
 import { formatChoice, editionTypeChoice, bindChipInputs, parseSeasonsText } from './add.js';
 
+let pendingPhoto = null;
+/** Foto (z. B. aus „Cover-Foto erkennen“) für den nächsten geöffneten Editor vormerken */
+export function setPendingPhoto(file) { pendingPhoto = file; }
+
 const txt = (name, label, value, attrs = '') => html`<div class="field"><label>${label}</label><input class="input" name="${name}" value="${value ?? ''}" ${raw(attrs)}></div>`;
 const chk = (name, label, checked) => html`<label class="check"><input type="checkbox" name="${name}" ${raw(checked ? 'checked' : '')}>${label}</label>`;
 
@@ -24,7 +28,8 @@ export function openEditionEditor({ workId, editionId = null, preset = {}, onSav
   const knownSeasons = (idx.seasonsByWork.get(workId) || []).filter(s => s.number > 0).map(s => s.number);
   const seasonMax = Math.max(work.seasonCount || 0, knownSeasons.length, ...(ed.seasons || []), 0);
   const prevOwn = ownership(workId);
-  let newImage = null;
+  let newImage = pendingPhoto;
+  pendingPhoto = null;
 
   const sheet = openSheet({
     title: existing ? 'Edition bearbeiten' : 'Neue Edition', full: true,
@@ -58,7 +63,7 @@ export function openEditionEditor({ workId, editionId = null, preset = {}, onSav
       <div class="field" style="margin-top:14px"><label>Bonusmaterial</label><textarea class="input" name="bonus" rows="3">${ed.bonus || ''}</textarea></div>
       <div class="group-title t-label">Eigenes Coverfoto</div>
       <div style="display:flex;gap:14px;align-items:center">
-        <div style="width:70px" data-role="thumb">${ed.coverImageId ? html`<div class="cover"><img data-user-img="${ed.coverImageId}" alt="" data-fade></div>` : html`<div class="cover"><div class="cover-type"></div></div>`}</div>
+        <div style="width:70px" data-role="thumb">${newImage ? html`<div class="cover"><img src="${URL.createObjectURL(newImage)}" alt="" class="loaded"></div>` : ed.coverImageId ? html`<div class="cover"><img data-user-img="${ed.coverImageId}" alt="" data-fade></div>` : html`<div class="cover"><div class="cover-type"></div></div>`}</div>
         <div style="display:flex;flex-direction:column;gap:8px;flex:1">
           <label class="btn btn-sm" style="cursor:pointer">${icon('camera', 17)}Foto aufnehmen / wählen<input type="file" accept="image/*" name="photo" hidden></label>
           ${ed.coverImageId ? html`<button type="button" class="btn btn-sm btn-ghost" data-action="rm-photo">Foto entfernen</button>` : ''}

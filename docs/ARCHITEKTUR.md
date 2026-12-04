@@ -84,9 +84,19 @@ Die Suche nutzt einen **invertierten Index** über Titel, Originaltitel, alterna
 - **Shops:** Such-Vorlagen mit `{q}`, in den Einstellungen anpassbar (`settings.shopTemplates`, `settings.shopsDisabled`).
 - **Wikipedia:** `https://www.wikidata.org/wiki/Special:GoToLinkedPage?site=dewiki,enwiki&itemid=Q…` führt zum deutschen, sonst zum englischen Artikel. Ohne Kennung öffnet sich die Wikipedia-Suche. `wikidataId` wird bei Werken (Metadatenabgleich) und Personen (Profil laden) aus TMDB `external_ids` gespeichert.
 
+## Texterkennung (`js/services/ocr.js`, `js/views/finder.js`)
+
+- **Technik:** Tesseract.js 7 mit LSTM-Kern (SIMD, relaxed SIMD oder Fallback; die Bibliothek wählt selbst) und deutschen Sprachdaten (`best_int`, 1,3 MB).
+- **Laden:** Erst beim ersten Gebrauch; danach liefert der Service Worker die Dateien aus dem Cache `cv-ocr-v1`, also auch offline. Sie sind nicht vorab gespeichert, damit die App-Installation klein bleibt.
+- **Zwei Erkennungsdurchgänge:**
+  - 1800 px für kleine Schrift.
+  - 640 px für große Titelschrift, die Tesseract in voller Auflösung oft übersieht.
+  - Zeilen werden zusammengeführt und nach Schrifthöhe und Zuverlässigkeit sortiert. Format- und Werbewörter (Blu-ray, 4K, Steelbook …) werden entfernt.
+- **Suche:** Die besten Zeilen gehen als Suchbegriffe in die lokale fehlertolerante Suche. Die Auswahl öffnet `#/work/<id>?edit=<editionId>`; das Foto wird über `setPendingPhoto()` an den Editions-Editor übergeben.
+
 ## Offline (`sw.template.js` → `sw.js`)
 
-- Die App-Hülle (65 Dateien inkl. ZXing und Startliste) wird bei der Installation vorab gespeichert.
+- Die App-Hülle (rund 70 Dateien inkl. ZXing und Startliste) wird bei der Installation vorab gespeichert. Die Texterkennung wird nur bei Bedarf geladen und dann gespeichert.
 - Version = Inhalts-Hash. Eine neue Version wartet, bis der Nutzer auf „Aktualisieren“ tippt.
 - Navigation führt immer zu `index.html`, weil die App mit Hash-Routing arbeitet und deshalb auf GitHub Pages ohne Weiterleitungsregeln auskommt.
 - TMDB-Bilder werden zuerst aus dem Cache geladen (CORS, keine undurchsichtigen Antworten).

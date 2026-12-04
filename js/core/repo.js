@@ -63,7 +63,7 @@ export function reindex() {
   for (const s of I.seasonsByWork.values()) s.sort((a, b) => a.number - b.number);
   for (const w of state.wishlist.values()) I.wishByWork.set(w.workId, w);
   for (const h of state.watchHistory.values()) push(I.watchByWork, h.workId, h);
-  for (const h of I.watchByWork.values()) h.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  for (const h of I.watchByWork.values()) h.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
   for (const r of state.ratings.values()) {
     let m = I.ratingsByWork.get(r.workId);
     if (!m) I.ratingsByWork.set(r.workId, (m = {}));
@@ -190,9 +190,9 @@ export async function setPersonalRating(workId, value) {
 // ---------- Sichtungen ----------
 export async function addWatch(workId, date, note = '') {
   const w = state.works.get(workId);
-  const entry = { id: uid('h'), workId, date, note, createdAt: nowISO() };
+  const entry = { id: uid('h'), workId, date: date || null, note, createdAt: nowISO() };
   const personal = { ...w.personal, watched: true };
-  const last = [date, ...(idx.watchByWork.get(workId) || []).map(h => h.date)].sort().pop();
+  const last = [date, ...(idx.watchByWork.get(workId) || []).map(h => h.date)].filter(Boolean).sort().pop() || null;
   personal.lastWatched = last;
   const nw = touchWork({ ...w, personal });
   return commit([{ store: 'watchHistory', put: entry }, { store: 'works', put: nw }], { reason: 'watch' });

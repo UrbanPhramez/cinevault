@@ -1,8 +1,9 @@
 // CINEVAULT Service Worker – Offline-Betrieb
 // Hinweis: Diese Datei wird aus sw.template.js erzeugt (node tools/build-sw.mjs). Nicht direkt bearbeiten.
-const VERSION = '92b42c5cb051';
+const VERSION = '852f4e2ae921';
 const APP_CACHE = `cv-app-${VERSION}`;
 const IMAGE_CACHE = 'cv-images-v1';
+const OCR_CACHE = 'cv-ocr-v1'; // Texterkennung (groß, wird erst bei Bedarf geladen und dann offline gespeichert)
 const PRECACHE = [
   "./",
   "./index.html",
@@ -28,6 +29,7 @@ const PRECACHE = [
   "./js/services/images.js",
   "./js/services/importer.js",
   "./js/services/links.js",
+  "./js/services/ocr.js",
   "./js/services/omdb.js",
   "./js/services/recommend.js",
   "./js/services/share.js",
@@ -41,6 +43,7 @@ const PRECACHE = [
   "./js/views/dashboard.js",
   "./js/views/data.js",
   "./js/views/edition-editor.js",
+  "./js/views/finder.js",
   "./js/views/foryou.js",
   "./js/views/franchises.js",
   "./js/views/info.js",
@@ -51,7 +54,6 @@ const PRECACHE = [
   "./js/views/settings.js",
   "./js/views/shared.js",
   "./js/views/stats.js",
-  "./js/views/tonight.js",
   "./js/views/upgrades.js",
   "./js/views/wishlist.js",
   "./js/views/work-editor.js",
@@ -124,6 +126,19 @@ self.addEventListener('fetch', event => {
   }
 
   if (url.origin !== self.location.origin) return; // APIs (TMDB, OMDb) laufen direkt über das Netzwerk
+
+  // Texterkennung: beim ersten Gebrauch laden, danach aus dem Cache (offline nutzbar)
+  if (url.pathname.includes('/vendor/ocr/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(OCR_CACHE);
+      const hit = await cache.match(req, { ignoreSearch: true });
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    })());
+    return;
+  }
 
   // App-Navigation: immer die App-Hülle (Hash-Routing)
   if (req.mode === 'navigate') {

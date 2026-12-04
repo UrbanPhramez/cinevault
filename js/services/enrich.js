@@ -124,7 +124,12 @@ export async function applyMatch(workId, tmdbType, tmdbId, { withRating = true }
 /** Erstellt ein neues Werk direkt aus TMDB (Online-Suche, Filmografie, IMDb-Link). */
 export async function createWorkFromTmdb(tmdbType, tmdbId, extraOps = () => []) {
   const existing = state.works.get(idx.worksByTmdbKey.get(`${tmdbType}:${tmdbId}`)?.id);
-  if (existing) return { work: existing, existed: true };
+  if (existing) {
+    const activeWish = idx.wishByWork.get(existing.id);
+    const ops = extraOps(existing).filter(o => !(o.store === 'wishlist' && activeWish && activeWish.status !== 'bought'));
+    if (ops.length) await commit(ops, { reason: 'add' });
+    return { work: existing, existed: true };
+  }
   const mapped = await loadDetails(tmdbType, tmdbId);
   const w = newWork({ type: tmdbType === 'tv' ? 'series' : 'movie', title: mapped.fields.title, source: 'tmdb' });
   const { ops, work: next } = await buildApplyOps(w, mapped);

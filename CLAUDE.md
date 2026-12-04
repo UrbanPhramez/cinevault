@@ -21,7 +21,18 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.1.0, 03.12.2026)
+## Projektstand (Version 1.2.0, 04.12.2026)
+
+### Neu in 1.2.0 (Wünsche des Nutzers vom 04.12.)
+- **„Gesehen“ ist ein einfacher Schalter** ohne Dialog. Monat und Jahr sind optional (über „Wann?“ bzw. „Sichtung erfassen“). `watchHistory.date` ist `YYYY-MM`, `YYYY` oder `null`; Anzeige über `fmtWatchDate`.
+- **„Was schaue ich heute?“ (`tonight.js`), „Heute wiederentdecken“ und „Aus deinem Regal“ sind entfernt.** Der Nutzer will keine Schau-Empfehlungen. Nicht wieder einbauen.
+- **Wunsch für vorhandenen Film** in anderem Format (Blu-ray vorhanden → 4K gewünscht) über das Vorhanden-Sheet und die Wunschliste. `createWorkFromTmdb` wendet Zusatz-Operationen jetzt auch bei vorhandenen Werken an.
+- **Suchfelder** (Sammlung, Online-Suche beim Hinzufügen) haben ein Löschen-Kreuz.
+- **Erfasste Filme bearbeiten** per Cover-Foto (Tesseract.js-Texterkennung, lokal, `vendor/ocr`, bei Bedarf geladen), per Barcode (bekannte EAN → Edition direkt bearbeiten) oder per Titel: `js/views/finder.js`, Route-Parameter `?edit=<editionId>`.
+- **Fehler behoben:** `aria-pressed` wurde bei Wahrheitswerten leer ausgegeben (`html```-Helfer schreibt `true`/`false` nicht aus). Deshalb immer `String(...)` verwenden.
+- **Hinweis zum Hochladen:** GitHub-Weboberfläche maximal 100 Dateien pro Upload; das Paket hat 110 → `icons/` separat bzw. weglassen, wenn unverändert.
+
+### Stand 1.1.0
 
 ### Neu in 1.1.0
 - **Teilbare Wunschliste:** als Link mit Nur-Lese-Ansicht `#/shared` (Daten im Link, `shared-mode` ohne Import und Navigation), als Text oder als CSV.
@@ -54,7 +65,7 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - **Wünsche und Planung:**
   - Wunschliste mit Reitern „Wünsche“ und „4K-Upgrades“, fehlenden Teilen von Filmreihen und fehlenden Staffeln.
   - 4K-Upgrade-Verwaltung.
-  - „Was schaue ich heute?“
+  - (1.2: „Was schaue ich heute?“ entfernt)
 - **Statistik, Einstellungen, Hinzufügen:**
   - Statistiken.
   - Einstellungen: Darstellung dunkel/hell/System, Covergröße, Ansicht, Sortierung, Animationen; API-Schlüssel mit Verbindungstest und Status; OMDb-Tageslimit; Backup-Erinnerung.

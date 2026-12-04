@@ -9,6 +9,7 @@ import { FORMATS, WORK_TYPES } from '../core/model.js';
 import { fmtNumber, countryName, debounce } from '../core/util.js';
 import { exportCsv, exportTxt } from '../services/backup.js';
 import { renderRoute } from '../app.js';
+import { openFindToEdit } from './finder.js';
 
 let filters = emptyFilters();
 let collQuery = '';
@@ -78,8 +79,8 @@ export function render(root, params, query) {
   const moviesLabel = list.length === 1 ? '1 Titel' : `${fmtNumber(list.length)} Titel`;
   paint(root, html`
     ${topbar({ title: 'Sammlung' })}
-    ${pageHead({ eyebrow: 'Dein Archiv', title: 'Sammlung', plus: true, end: html`<button class="round-btn" data-action="export" aria-label="Auswahl exportieren">${icon('share', 18)}</button>` })}
-    <label class="input-search">${icon('search', 18)}<input type="search" id="coll-q" placeholder="Titel, Person, Jahr …" value="${collQuery}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+    ${pageHead({ eyebrow: 'Dein Archiv', title: 'Sammlung', plus: true, end: html`<button class="round-btn" data-action="find-edit" aria-label="Erfassten Film per Foto oder Barcode bearbeiten">${icon('camera', 18)}</button><button class="round-btn" data-action="export" aria-label="Auswahl exportieren">${icon('share', 18)}</button>` })}
+    <label class="input-search">${icon('search', 18)}<input type="search" id="coll-q" placeholder="Titel, Person, Jahr …" value="${collQuery}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="icon-btn" style="width:32px;height:32px" data-action="clear-q" aria-label="Eingabe löschen" ${raw(collQuery ? '' : 'hidden')}>${icon('close', 16)}</button></label>
     <div class="filterbar" style="margin-top:14px">
       <div class="chips-scroll">
         <button class="chip${!n && !collQuery ? ' on' : ''}" data-action="reset">Alle ${fmtNumber(baseWorks(emptyFilters()).length)}</button>
@@ -131,6 +132,9 @@ export function render(root, params, query) {
       rerender();
     }),
     on(root, 'click', '[data-action=reset]', () => { filters = emptyFilters(); collQuery = ''; rerender(); }),
+    on(root, 'click', '[data-action=find-edit]', () => openFindToEdit('photo')),
+    on(root, 'click', '[data-action=clear-q]', () => { collQuery = ''; rerender(); setTimeout(() => root.querySelector('#coll-q')?.focus(), 30); }),
+    on(root, 'input', '#coll-q', e => { const x = root.querySelector('[data-action=clear-q]'); if (x) x.hidden = !e.target.value; }),
     on(root, 'input', '#coll-q', debounce(e => {
       collQuery = e.target.value;
       const l = currentSelection();
@@ -146,7 +150,7 @@ export function render(root, params, query) {
 }
 
 function chipGroup(title, list, opts) {
-  return html`<div class="group-title t-label">${title}</div><div class="chips">${opts.map(([v, l]) => html`<button type="button" class="chip" data-list="${list}" data-v="${v}" aria-pressed="${filters[list].includes(v)}">${l}</button>`)}</div>`;
+  return html`<div class="group-title t-label">${title}</div><div class="chips">${opts.map(([v, l]) => html`<button type="button" class="chip" data-list="${list}" data-v="${v}" aria-pressed="${String(filters[list].includes(v))}">${l}</button>`)}</div>`;
 }
 
 function openFilterSheet(onDone) {

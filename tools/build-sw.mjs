@@ -5,7 +5,7 @@ import { join, relative } from 'node:path';
 import { createHash } from 'node:crypto';
 const root = new URL('..', import.meta.url).pathname;
 const include = ['index.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'data', 'icons'];
-const skip = p => p.includes('icons/splash') || p.endsWith('source-icon.png') || p.endsWith('icon-1024.png') || p.endsWith('.DS_Store');
+const skip = p => p.includes('vendor/ocr') || p.includes('icons/splash') || p.endsWith('source-icon.png') || p.endsWith('icon-1024.png') || p.endsWith('.DS_Store');
 const files = [];
 const walk = p => {
   const full = join(root, p);

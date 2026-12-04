@@ -5,7 +5,7 @@ import { topbar, cover, tmdbImg, formatBadges, avatar, statusLine, openSheet, to
 import { state, idx, commit, touchWork, personalRating, setPersonalRating, addWatch, deleteWatch, imdbRating } from '../core/repo.js';
 import { ownership, seasonStatus } from '../core/status.js';
 import { CREW_JOBS, WORK_TYPES, FORMATS, EDITION_TYPES, CREW_GROUPS, groupOfJob, editionTitle, seasonsLabel, UPGRADE_STATUS, UHD_AVAILABILITY, isSeriesType } from '../core/model.js';
-import { fmtRuntime, fmtNumber, fmtDate, fmtDateLong, countryName, languageName, fmtMoney, todayISO, uid, nowISO } from '../core/util.js';
+import { fmtRuntime, fmtNumber, fmtDate, fmtDateLong, countryName, languageName, fmtMoney, todayISO, uid, nowISO, fmtWatchDate } from '../core/util.js';
 import * as tmdb from '../services/tmdb.js';
 import * as omdb from '../services/omdb.js';
 import { applyMatch, refreshRatings } from '../services/enrich.js';
@@ -17,6 +17,7 @@ import { shopButtons } from '../ui/components.js';
 import { renderRoute } from '../app.js';
 
 let expandOverview = false;
+let editHandled = null;
 
 function crewBlock(workId) {
   const credits = (idx.creditsByWork.get(workId) || []).filter(c => c.kind === 'crew');
@@ -46,7 +47,7 @@ function editionsBlock(w) {
       e.seasons?.length ? ['Inhalt', seasonsLabel(e.seasons)] : null,
       box ? ['Boxset', box.title] : null,
       inv?.location ? ['Aufbewahrung', inv.location] : null,
-      ['Gesehen', w.personal?.watched ? (lastSeen ? `Zuletzt ${fmtDate(lastSeen)}` : 'Ja') : 'Noch nicht gesehen'],
+      ['Gesehen', w.personal?.watched ? (lastSeen ? `Zuletzt ${fmtWatchDate(lastSeen)}` : 'Ja') : 'Noch nicht gesehen'],
       inv?.purchaseDate || (!box && inv?.price != null) ? ['Kauf', [inv.purchaseDate ? fmtDate(inv.purchaseDate) : null, !box && inv?.price != null ? fmtMoney(inv.price) : null, inv.retailer || null].filter(Boolean).join(' · ')] : null,
       tech.length ? ['Bild & Ton', tech.join(' · ')] : null,
       e.ean ? ['EAN', e.ean] : null,
@@ -154,13 +155,13 @@ function watchBlock(w) {
   const hist = idx.watchByWork.get(w.id) || [];
   const review = w.personal?.review;
   return html`<div class="section"><div class="section-head"><h2>Sichtungen & Rezension</h2><button class="link" data-action="watch">${icon('plus', 16)}Sichtung</button></div>
-    ${hist.length ? html`<div class="group">${hist.map(h => html`<div class="cell cell--plain"><span class="cell__main"><span class="cell__title">${fmtDateLong(h.date)}</span>${h.note ? html`<div class="cell__sub">${h.note}</div>` : ''}</span><button class="icon-btn" data-del-watch="${h.id}" aria-label="Sichtung löschen">${icon('trash', 17)}</button></div>`)}</div>`
+    ${hist.length ? html`<div class="group">${hist.map(h => html`<div class="cell cell--plain"><span class="cell__main"><span class="cell__title">${h.date ? fmtWatchDate(h.date) : 'Gesehen (ohne Datum)'}</span>${h.note ? html`<div class="cell__sub">${h.note}</div>` : ''}</span><button class="icon-btn" data-del-watch="${h.id}" aria-label="Sichtung löschen">${icon('trash', 17)}</button></div>`)}</div>`
       : html`<p class="t-muted t-small">${w.personal?.watched ? 'Als gesehen markiert, aber ohne Datum.' : 'Noch keine Sichtung erfasst.'}</p>`}
     ${review ? html`<div class="panel" style="margin-top:12px"><div class="t-label" style="margin-bottom:6px">Meine Rezension</div><p style="white-space:pre-wrap;font-size:14.5px;line-height:1.55">${review}</p></div>` : ''}
   </div>`;
 }
 
-export function render(root, { id }) {
+export function render(root, { id }, query = {}) {
   const w = state.works.get(id);
   if (!w) {
     paint(root, html`${topbar({ back: true, solid: true })}${empty({ iconName: 'film', title: 'Nicht gefunden', text: 'Dieser Eintrag existiert nicht mehr.', action: html`<a class="btn" href="#/collection">Zur Sammlung</a>` })}`);
@@ -174,7 +175,7 @@ export function render(root, { id }) {
   const en = w.enrich?.status;
   const isTv = isSeriesType(w.type);
   paint(root, html`<div class="detail">
-    ${topbar({ title: w.title, back: true, end: html`<button class="icon-btn glass${w.personal?.favorite ? ' on' : ''}" data-action="favorite" aria-label="Favorit" aria-pressed="${!!w.personal?.favorite}">${icon('heart', 20)}</button><button class="icon-btn glass" data-action="edit" aria-label="Filmdaten bearbeiten">${icon('edit', 19)}</button>` })}
+    ${topbar({ title: w.title, back: true, end: html`<button class="icon-btn glass${w.personal?.favorite ? ' on' : ''}" data-action="favorite" aria-label="Favorit" aria-pressed="${String(!!w.personal?.favorite)}">${icon('heart', 20)}</button><button class="icon-btn glass" data-action="edit" aria-label="Filmdaten bearbeiten">${icon('edit', 19)}</button>` })}
     <div class="backdrop-hero${w.backdropPath ? '' : ' empty-bg'}">${tmdbImg(w.backdropPath, 'w1280', '', { eager: true })}</div>
     <div class="detail__head">
       ${cover(w, { size: 'w500', eager: true })}
@@ -247,6 +248,11 @@ export function render(root, { id }) {
   void isTv;
   hydrateImages(root);
 
+  if (query.edit && editHandled !== query.edit && state.editions.get(query.edit)) {
+    editHandled = query.edit;
+    history.replaceState(null, '', `#/work/${id}`);
+    setTimeout(() => openEditionEditor({ workId: id, editionId: query.edit }), 250);
+  }
   const W = () => state.works.get(id);
   const savePersonal = async patch => { const cur = W(); await commit([{ store: 'works', put: touchWork({ ...cur, personal: { ...cur.personal, ...patch } }) }], { reason: 'personal' }); };
   const offs = [
@@ -257,7 +263,7 @@ export function render(root, { id }) {
     on(root, 'click', '[data-action=toggle-watched]', async () => {
       const cur = W();
       if (cur.personal?.watched) { await savePersonal({ watched: false }); toast('Als ungesehen markiert.'); }
-      else openWatchSheet(id);
+      else { await savePersonal({ watched: true }); toast('Als gesehen markiert.', { check: true, action: { label: 'Wann?', onClick: () => openWatchSheet(id) } }); }
     }),
     on(root, 'click', '[data-action=watch]', () => openWatchSheet(id)),
     on(root, 'click', '[data-del-watch]', async (e, b) => { if (await confirmDialog({ title: 'Sichtung löschen?', confirm: 'Löschen', danger: true })) deleteWatch(b.dataset.delWatch); }),
@@ -318,15 +324,21 @@ function openRatingSheet(id) {
 }
 
 function openWatchSheet(id) {
+  const now = new Date();
+  const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   openSheet({
     title: 'Sichtung erfassen', primary: { label: 'Sichern', onClick: async ({ el }) => {
-      const date = el.querySelector('[name=date]').value || todayISO();
+      const m = el.querySelector('[name=month]').value, y = el.querySelector('[name=year]').value;
+      const date = y ? (m ? `${y}-${m}` : y) : null;
       await addWatch(id, date, el.querySelector('[name=note]').value.trim());
-      toast('Als gesehen markiert.', { check: true });
+      toast('Sichtung gespeichert.', { check: true });
     } },
-    content: html`<div class="field"><label>Gesehen am</label><input class="input" type="date" name="date" value="${todayISO()}" max="${todayISO()}"></div>
-      <div class="field" style="margin-top:14px"><label>Notiz (optional)</label><input class="input" name="note" placeholder="z. B. Heimkino, mit Freunden"></div>
-      <p class="hint" style="margin-top:10px">Jede Sichtung wird in der chronologischen Historie gespeichert.</p>`,
+    content: html`<p class="t-caption" style="margin-bottom:12px">Monat und Jahr sind optional.</p>
+      <div class="field-row">
+        <div class="field"><label>Monat</label><select class="input" name="month"><option value="">–</option>${months.map((mn, i) => html`<option value="${String(i + 1).padStart(2, '0')}">${mn}</option>`)}</select></div>
+        <div class="field"><label>Jahr</label><select class="input" name="year"><option value="">–</option>${Array.from({ length: 60 }, (_, i) => now.getFullYear() - i).map(y => html`<option value="${y}">${y}</option>`)}</select></div>
+      </div>
+      <div class="field" style="margin-top:14px"><label>Notiz (optional)</label><input class="input" name="note" placeholder="z. B. Heimkino, mit Freunden"></div>`,
   });
 }
 

@@ -20,7 +20,6 @@ import * as add from './views/add.js';
 import * as franchises from './views/franchises.js';
 import * as boxsets from './views/boxsets.js';
 import * as upgrades from './views/upgrades.js';
-import * as tonight from './views/tonight.js';
 import * as stats from './views/stats.js';
 import * as settingsView from './views/settings.js';
 import * as data from './views/data.js';
@@ -43,7 +42,6 @@ const ROUTES = [
   ['/boxsets', boxsets, 'more'],
   ['/boxsets/:id', boxsets, 'more'],
   ['/upgrades', upgrades, 'more'],
-  ['/tonight', tonight, 'more'],
   ['/stats', stats, 'more'],
   ['/settings', settingsView, 'more'],
   ['/data', data, 'more'],
@@ -194,7 +192,6 @@ function shell() {
       <a class="side-link" href="#/collections">${icon('stack', 20)}<span>Filmreihen</span></a>
       <a class="side-link" href="#/upgrades">${icon('upgrade', 20)}<span>4K-Upgrades</span></a>
       <a class="side-link" href="#/foryou">${icon('sparkle', 20)}<span>Für dich</span></a>
-      <a class="side-link" href="#/tonight">${icon('dice', 20)}<span>Was schaue ich heute?</span></a>
       <a class="side-link" href="#/stats">${icon('chart', 20)}<span>Statistiken</span></a>
       <button class="btn btn-primary btn-add" data-add-menu="">${icon('plus', 19)}Hinzufügen</button>
       <div class="sidebar__foot">Version ${APP_VERSION}</div>

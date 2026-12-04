@@ -13,7 +13,7 @@ CINEVAULT ist eine reine statische Website. Es wird nichts gebaut und nichts ins
 4. Öffne **Settings → Pages**. Wähle unter *Build and deployment* die Quelle **Deploy from a branch**, dann den Branch `main` und den Ordner `/ (root)`. Speichere.
 5. Nach 1–2 Minuten ist die App erreichbar unter `https://<dein-name>.github.io/cinevault/`.
 
-**Updates einspielen:** Im Repository auf **Add file → Upload files** gehen, den *Inhalt* des neuen Ordners `cinevault` hineinziehen und **Commit changes** klicken. Vorhandene Dateien werden dabei ersetzt, neue kommen hinzu. Die App erkennt neue Versionen selbst und zeigt „Neue Version verfügbar – Aktualisieren“. Deine Daten bleiben dabei erhalten.
+**Updates einspielen:** Im Repository auf **Add file → Upload files** gehen, den *Inhalt* des neuen Ordners `cinevault` hineinziehen und **Commit changes** klicken. Vorhandene Dateien werden dabei ersetzt, neue kommen hinzu. GitHub nimmt im Browser höchstens **100 Dateien** auf einmal an. Ist das Paket größer, lädst du es in zwei Durchgängen hoch, z. B. zuerst alles außer `icons` und danach den Ordner `icons`. Den Ordner `icons` kannst du ganz weglassen, wenn er sich seit dem letzten Update nicht geändert hat. Die App erkennt neue Versionen selbst und zeigt „Neue Version verfügbar – Aktualisieren“. Deine Daten bleiben dabei erhalten.
 
 > Wer am Code arbeitet: Nach Änderungen an Dateien in `js/`, `css/`, `icons/` oder `index.html` einmal `node tools/build-sw.mjs` ausführen. Das aktualisiert die Offline-Dateiliste und die Version in `sw.js`.
 
@@ -123,10 +123,39 @@ Zu finden unter **Übersicht → Für dich** oder **Mehr → Für dich**.
   - Das kostet etwa 25 Anfragen, die nur auf deinen Wunsch gestellt werden.
   - Jeder Vorschlag nennt seinen Grund, z. B. „Weil du „Gladiator“ magst · Musik: Hans Zimmer · Drama & Historie“.
   - Mit Herz kommt er auf die Wunschliste, mit „Besitze ich“ in die Sammlung, mit ✕ wird er nie wieder vorgeschlagen.
-- **Aus deinem Regal:** ungesehene eigene Titel, die besonders gut zu deinem Profil passen. Das funktioniert auch offline.
 
 ### Wikipedia und Besetzung
 - **Filmdetail:** Unter „Links & Trailer“ führt **Wikipedia** direkt zum deutschen Artikel, sonst zum englischen. Mit **Besetzung & Stab** siehst du alle Mitwirkenden, jeweils mit Wikipedia-Knopf: Regie, Filmmusik, Drehbuch, Produktion, Kamera, Schnitt und die komplette Besetzung.
 - **Personenprofile:** Auch hier gibt es einen Wikipedia-Knopf.
 - **Wie genau der Link ist:** Er ist exakt, sobald TMDB die Wikidata-Kennung geliefert hat. Bei Filmen geschieht das beim Metadatenabgleich, bei Personen beim ersten Öffnen ihres Profils. Davor öffnet sich die Wikipedia-Suche mit dem Namen.
 - **Bereits abgeglichene Filme:** Sie erhalten die Kennung beim nächsten **Metadaten aktualisieren**.
+
+## 7. Neu in Version 1.2
+
+### Erfasste Filme bearbeiten: per Cover-Foto oder Barcode
+Du erreichst die Funktion auf drei Wegen: **Plus → Erfassten Film bearbeiten**, das **Kamera-Symbol** oben in der Sammlung oder auf der Filmseite.
+- **Cover-Foto:** Fotografiere das Cover oder wähle ein Foto aus.
+  - Der Titel wird direkt auf dem iPhone erkannt; es wird nichts hochgeladen.
+  - Danach zeigt die App passende Titel aus deiner Sammlung. Ein Tipp öffnet die Edition zum Bearbeiten.
+  - Auf Wunsch wird das Foto gleich als eigenes Coverfoto der Edition gespeichert.
+  - Beim ersten Mal lädt die App die Texterkennung (ca. 5 MB), danach funktioniert sie auch offline.
+  - Stark gestaltete Schriftzüge erkennt sie nicht immer. Dann korrigierst du den Text im Suchfeld kurz.
+- **Barcode:**
+  - Ist die EAN bereits gespeichert, öffnet sich sofort die passende Edition.
+  - Ist sie unbekannt, ordnest du sie einem erfassten Film zu. Danach öffnet sich die Edition zum Ergänzen.
+- **Titel:** klassisch über die Suche.
+
+### Gesehen
+- Ein Tipp auf **Ungesehen/Gesehen** auf der Filmseite genügt.
+- Wer möchte, tippt im Hinweis auf **Wann?** und wählt Monat und Jahr. Beides ist optional.
+- Unter „Sichtungen“ lassen sich weitere Sichtungen ergänzen.
+
+### Vorhandenen Film in anderem Format wünschen
+Besitzt du einen Film auf Blu-ray und möchtest ihn in 4K, geht das auf zwei Wegen:
+- Auf der Filmseite über **Wunschliste**.
+- Über **Plus → Titel suchen**. Dann erscheint „Als Wunsch in anderem Format (z. B. 4K UHD)“.
+
+Der Film bleibt einmal gespeichert. Die Blu-ray bleibt im Bestand, und der Wunsch zeigt „bereits vorhanden: Blu-ray“. Beim Kauf ergänzt du die 4K-Edition, und die App fragt, ob die Blu-ray bleibt.
+
+### Suchfelder
+Die Suchfelder in der Sammlung und beim Hinzufügen haben ein **✕**. Damit löschst du den vorherigen Suchbegriff mit einem Tipp.

@@ -39,7 +39,6 @@ function draw(root) {
   const P = buildProfile();
   const known = new Set([...state.works.values()].filter(w => (idx.editionsByWork.get(w.id) || []).length || idx.wishByWork.get(w.id)).map(w => w.tmdbKey).filter(Boolean));
   const recs = (settings.recs?.items || []).filter(c => !known.has(c.key));
-  const shelf = shelfSuggestions(P, 8);
   const hasTmdb = tmdb.hasKey();
   const genresOrCats = P.top.genres.length ? P.top.genres : P.top.categories;
   paint(root, html`
@@ -63,8 +62,6 @@ function draw(root) {
         : html`<p class="t-caption" style="margin:-4px 0 12px">Stand ${fmtDate(settings.recs.at)} · ${recs.length} Titel</p>${recs.map(recCard)}`}
     </div>
 
-    ${shelf.length ? html`<div class="section"><div class="section-head"><h2>Aus deinem Regal</h2><span class="t-caption">ungesehen & passend</span></div>
-      <div class="rows">${shelf.map(({ w, why }) => html`<a class="row" href="#/work/${w.id}">${cover(w)}<div class="row__main"><div class="row__title">${w.title}</div><div class="row__sub">${[w.year, ...(why.length ? why : [(w.genres || [])[0] || w.category])].filter(Boolean).join(' · ')}</div></div><div class="row__end">${icon('arrowRight', 18)}</div></a>`)}</div></div>` : ''}
     <p class="legal" style="margin-top:22px">Vorschläge: Empfehlungsdaten von The Movie Database (TMDB), gewichtet nach deinem lokalen Profil. Es werden keine persönlichen Daten übertragen – nur die TMDB-Kennungen deiner Lieblingstitel.</p>
   `);
   hydrateImages(root);

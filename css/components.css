@@ -238,8 +238,8 @@ select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 }
 .sheet.show { transform: none; }
 .sheet__grip { width: 38px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; flex: none; }
-.sheet__head { display: grid; grid-template-columns: 70px 1fr 70px; align-items: center; padding: 6px 8px 8px; flex: none; }
-.sheet__head h2 { text-align: center; font: 600 16.5px/1.25 var(--font-display); }
+.sheet__head { display: grid; grid-template-columns: minmax(70px, auto) minmax(0, 1fr) minmax(70px, auto); align-items: center; gap: 4px; padding: 6px 8px 8px; flex: none; }
+.sheet__head h2 { text-align: center; font: 600 16.5px/1.25 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet__head .btn-text { color: var(--gold-2); font-weight: 600; font-size: 15.5px; padding: 10px; }
 .sheet__head .btn-text:disabled { opacity: .4; }
 .sheet__head .start { justify-self: start; color: var(--text-2); font-weight: 400; }

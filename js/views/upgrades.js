@@ -27,7 +27,7 @@ export function render(root) {
     ${topbar({ title: '4K-Upgrades', back: true, end: html`<button class="icon-btn" data-action="export" aria-label="Upgrade-Liste exportieren">${icon('share', 21)}</button>` })}
     ${pageTitle('4K-Upgrades', `${fmtNumber(candidates.length)} Titel besitzt du bislang nur auf Blu-ray`)}
     <div class="chips-scroll" style="margin-bottom:16px">
-      ${[['open', 'Offen'], ['wanted', 'Gewünscht'], ['ordered', 'Bestellt'], ['not_wanted', 'Nicht gewünscht'], ['done', 'Abgeschlossen']].map(([k, l]) => html`<button class="chip" data-tab="${k}" aria-pressed="${tab === k}">${l} · ${groups[k].length}</button>`)}
+      ${[['open', 'Offen'], ['wanted', 'Gewünscht'], ['ordered', 'Bestellt'], ['not_wanted', 'Nicht gewünscht'], ['done', 'Abgeschlossen']].map(([k, l]) => html`<button class="chip" data-tab="${k}" aria-pressed="${String(tab === k)}">${l} · ${groups[k].length}</button>`)}
     </div>
     ${tab === 'open' && list.length ? html`<div style="margin-bottom:14px">${notice({ iconName: 'info', body: 'Ein potenzielles Upgrade bedeutet nicht, dass eine 4K-UHD-Edition existiert. Markiere die Verfügbarkeit erst, wenn du eine veröffentlichte 4K UHD bestätigt hast.' })}</div>` : ''}
     ${list.length ? html`<div class="rows">${list.map(w => {

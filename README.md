@@ -16,6 +16,12 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.2**:
+  - Erfasste Filme lassen sich per **Cover-Foto** (lokale Texterkennung) oder **Barcode** finden und bearbeiten.
+  - „Gesehen“ genügt ein Tipp; Monat und Jahr sind optional.
+  - Vorhandene Filme lassen sich in einem anderen Format wünschen (z. B. 4K statt Blu-ray).
+  - Suchfelder haben ein Löschen-Kreuz.
+  - „Was schaue ich heute?“ und „Heute wiederentdecken“ sind entfallen.
 
 ## Schnellstart
 
@@ -50,6 +56,7 @@ js/ui/                  dom (sicheres Templating) · icons · components
 js/views/               je eine Datei pro Ansicht
 data/filmsammlung.txt   Startbestand
 vendor/zxing.min.js     Barcode-Erkennung (Apache 2.0)
+vendor/ocr/             Texterkennung Tesseract.js + deutsche Sprachdaten (Apache 2.0), wird erst bei Bedarf geladen
 icons/                  App-Icons, Favicons, iOS-Startbildschirme
 tools/build-sw.mjs      erzeugt sw.js (nur bei Code-Änderungen nötig)
 tests/                  Node-Test für den Import
@@ -60,4 +67,5 @@ tests/                  Node-Test für den Import
 - Filmdaten und Bilder stammen von **The Movie Database (TMDB)**. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - IMDb-Bewertungen kommen über die **OMDb API**. IMDb ist eine Marke von IMDb.com, Inc.
 - **ZXing** für JavaScript steht unter der Apache License 2.0 (`vendor/ZXING-LICENSE.txt`).
+- **Tesseract.js** und **Tesseract** stehen unter der Apache License 2.0 (`vendor/ocr/`).
 - Privates, nicht-kommerzielles Projekt.

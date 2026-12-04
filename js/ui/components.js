@@ -130,7 +130,7 @@ export function switchEl(name, checked, attrs = '') {
 }
 
 export function segmented(name, options, value) {
-  return html`<div class="segmented" role="group" data-seg="${name}">${options.map(o => html`<button type="button" data-value="${o.value}" aria-pressed="${String(o.value) === String(value)}">${o.icon ? icon(o.icon, 17) : ''}${o.label ? html`<span>${o.label}</span>` : ''}${o.aria ? html`<span class="sr-only">${o.aria}</span>` : ''}</button>`)}</div>`;
+  return html`<div class="segmented" role="group" data-seg="${name}">${options.map(o => html`<button type="button" data-value="${o.value}" aria-pressed="${String(String(o.value) === String(value))}">${o.icon ? icon(o.icon, 17) : ''}${o.label ? html`<span>${o.label}</span>` : ''}${o.aria ? html`<span class="sr-only">${o.aria}</span>` : ''}</button>`)}</div>`;
 }
 
 export function bars(entries, { max = null, limit = 10, fmt = v => fmtNumber(v) } = {}) {

@@ -42,6 +42,7 @@ export function render(root) {
     <div class="group-title t-label">Lizenzen</div>
     <div class="panel legal">
       <p><strong style="color:var(--text)">ZXing („Zebra Crossing“) für JavaScript</strong> · Apache License 2.0 – lokale Barcode-Erkennung. Lizenztext: <a class="link" href="vendor/ZXING-LICENSE.txt" target="_blank">vendor/ZXING-LICENSE.txt</a></p>
+      <p><strong style="color:var(--text)">Tesseract.js / Tesseract</strong> · Apache License 2.0 – lokale Texterkennung für Cover-Fotos, deutsche Sprachdaten (tessdata). Lizenztexte: <a class="link" href="vendor/ocr/TESSERACT-LICENSE.txt" target="_blank">vendor/ocr/</a></p>
       <p>CINEVAULT selbst verwendet keine weiteren externen Bibliotheken, Frameworks oder Schriftarten.</p>
       <p>App-Icon: vom Eigentümer bereitgestelltes CINEVAULT-Motiv.</p>
     </div>

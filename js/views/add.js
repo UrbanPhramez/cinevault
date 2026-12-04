@@ -13,6 +13,8 @@ import { startScanner, cameraSupported } from '../services/barcode.js';
 import { openEditionEditor } from './edition-editor.js';
 import { openWorkEditor } from './work-editor.js';
 import { go } from '../app.js';
+import { openWishEditor } from './wishlist.js';
+import { openFindToEdit } from './finder.js';
 
 export const keepOnChange = true;
 let mode = 'online';
@@ -44,6 +46,7 @@ function seasonPicker(seasonCount, selected = []) {
 // ---------------------------------------------------------------- TMDB → Sammlung/Wunschliste
 export async function openTmdbAddSheet(tmdbType, tmdbId, { preset = {} } = {}) {
   const existing = findWorkByTmdb(tmdbType, tmdbId);
+  if (existing && (preset.target || target) === 'wish') { openWishEditor({ workId: existing.id }); return; }
   if (existing) return openExistingSheet(existing, preset);
   let details = null;
   const sheet = openSheet({ title: 'Hinzufügen', full: true, content: html`<div class="loading"><span class="spinner"></span>Lade Filmdaten …</div>` });
@@ -161,15 +164,12 @@ function openExistingSheet(w, preset) {
       <p class="t-muted t-small">Der Film ist bereits in deiner Datenbank gespeichert. Ein Werk wird nur einmal angelegt – du kannst aber weitere physische Editionen hinzufügen.</p>
       <div class="btn-row" style="margin-top:18px; flex-direction:column">
         <button class="btn btn-primary" data-action="edition">${icon('disc', 19)}Weitere Edition hinzufügen</button>
-        ${!o.wish && !o.owned ? html`<button class="btn" data-action="wish">${icon('bookmark', 19)}Auf die Wunschliste</button>` : ''}
+        ${!o.wish ? html`<button class="btn" data-action="wish">${icon('heart', 19)}${o.owned ? `Als Wunsch in anderem Format${o.blurayOnly ? ' (z. B. 4K UHD)' : ''}` : 'Auf die Wunschliste'}</button>` : html`<button class="btn" data-action="wish">${icon('heart', 19)}Wunsch bearbeiten</button>`}
         <a class="btn btn-ghost" href="#/work/${w.id}">Zum Film</a>
       </div>`,
     onMount(el, close) {
       on(el, 'click', '[data-action=edition]', () => { close(); openEditionEditor({ workId: w.id, preset: { ean: preset.ean || pendingEan || '' } }); pendingEan = null; });
-      on(el, 'click', '[data-action=wish]', async () => {
-        await commit([{ store: 'wishlist', put: { id: uid('wl'), workId: w.id, format: 'uhd', editionWish: '', priority: 2, targetPrice: null, notes: '', status: 'wanted', seasons: [], createdAt: nowISO(), updatedAt: nowISO() } }]);
-        close(); toast('Auf die Wunschliste gesetzt.', { check: true });
-      });
+      on(el, 'click', '[data-action=wish]', () => { close(); openWishEditor({ workId: w.id }); });
       on(el, 'click', 'a', () => close());
     },
   });
@@ -256,7 +256,7 @@ function linkEanToWork(workId, ean) {
         const ed = state.editions.get(b.dataset.ed);
         await commit([{ store: 'editions', put: { ...ed, ean, updatedAt: nowISO() } }]);
         toast('EAN gespeichert.', { check: true });
-        go(`/work/${workId}`);
+        go(`/work/${workId}?edit=${ed.id}`);
       });
     },
   });
@@ -306,7 +306,7 @@ export function render(root, params, query) {
     if (mode === 'online') {
       paint(box, hasKey ? html`
         ${pendingEan ? notice({ iconName: 'barcode', body: html`EAN <strong style="display:inline">${pendingEan}</strong> wird der neuen Edition zugeordnet.` }) : ''}
-        <form class="searchbox" data-form="online" onsubmit="return false" style="margin-top:${pendingEan ? 14 : 0}px">${icon('search', 20, 'i-search')}<input class="input" name="q" type="search" enterkeyhint="search" placeholder="Titel eingeben" value="${onlineState.q}" autocomplete="off"><div class="searchbox__end"><button class="btn btn-sm btn-primary" style="margin-right:4px">Suchen</button></div></form>
+        <form class="searchbox" data-form="online" onsubmit="return false" style="margin-top:${pendingEan ? 14 : 0}px">${icon('search', 20, 'i-search')}<input class="input" name="q" type="search" enterkeyhint="search" placeholder="Titel eingeben" value="${onlineState.q}" autocomplete="off" style="padding-right:128px"><div class="searchbox__end"><button type="button" class="icon-btn" data-action="clear-online" aria-label="Eingabe löschen" ${raw(onlineState.q ? '' : 'hidden')}>${icon('close', 18)}</button><button class="btn btn-sm btn-primary" style="margin-right:4px">Suchen</button></div></form>
         <p class="hint" style="margin-top:8px">Durchsucht The Movie Database (TMDB). Vor dem Speichern wird geprüft, ob der Film schon vorhanden ist.</p>
         <div id="online-results" style="margin-top:12px"></div>`
         : notice({ iconName: 'key', title: 'TMDB-Schlüssel erforderlich', body: 'Für die Online-Suche benötigst du einen kostenlosen TMDB-API-Schlüssel. Ohne Schlüssel kannst du Filme jederzeit manuell anlegen.', actions: html`<a class="btn btn-gold btn-sm" href="#/settings?s=api">Einrichten</a><button class="btn btn-sm" data-mode="manual">Manuell anlegen</button>` }));
@@ -342,6 +342,13 @@ export function render(root, params, query) {
   const offs = [
     bindSegmented(root, (name, v) => { if (name === 'mode') { mode = v; draw(); } }),
     on(root, 'click', '[data-mode]', (e, b) => { mode = b.dataset.mode; renderModeSeg(root); draw(); }),
+    on(root, 'input', '[data-form=online] input[name=q]', e => { const x = root.querySelector('[data-action=clear-online]'); if (x) x.hidden = !e.target.value; }),
+    on(root, 'click', '[data-action=clear-online]', () => {
+      onlineState = { q: '', results: [], loading: false, error: null };
+      const i = root.querySelector('[data-form=online] input[name=q]'); i.value = ''; i.focus();
+      root.querySelector('[data-action=clear-online]').hidden = true;
+      drawOnline(root);
+    }),
     on(root, 'submit', '[data-form=online]', e => { const q = e.target.closest('form').q.value.trim(); if (q) { e.target.closest('form').q.blur(); runOnline(root, q); } }),
     on(root, 'submit', '[data-form=imdb]', async e => {
       const v = e.target.closest('form').url.value;
@@ -382,8 +389,9 @@ export function openAddMenu(target = '') {
       <a class="cell" href="#/add?mode=online${t}"><span class="cell__icon">${icon('search', 18)}</span><span class="cell__main"><span class="cell__title">Titel suchen</span><div class="cell__sub">Online in TMDB – Cover und Daten automatisch</div></span>${icon('chevronRight', 18)}</a>
       <a class="cell" href="#/add?mode=imdb${t}"><span class="cell__icon">${icon('link', 18)}</span><span class="cell__main"><span class="cell__title">IMDb-Link einfügen</span></span>${icon('chevronRight', 18)}</a>
       <a class="cell" href="#/add?mode=manual${t}"><span class="cell__icon">${icon('edit', 18)}</span><span class="cell__main"><span class="cell__title">Manuell anlegen</span><div class="cell__sub">Ohne Internet</div></span>${icon('chevronRight', 18)}</a>
+      ${target === 'wish' ? '' : html`<button class="cell" data-action="find-edit"><span class="cell__icon">${icon('camera', 18)}</span><span class="cell__main"><span class="cell__title">Erfassten Film bearbeiten</span><div class="cell__sub">Per Cover-Foto, Barcode oder Titel finden</div></span>${icon('chevronRight', 18)}</button>`}
       ${target === 'wish' ? '' : html`<a class="cell" href="#/data"><span class="cell__icon">${icon('upload', 18)}</span><span class="cell__main"><span class="cell__title">Liste importieren</span><div class="cell__sub">TXT, CSV, JSON oder Backup</div></span>${icon('chevronRight', 18)}</a>`}
     </div>`,
-    onMount(el, close) { on(el, 'click', 'a', () => close()); },
+    onMount(el, close) { on(el, 'click', 'a', () => close()); on(el, 'click', '[data-action=find-edit]', () => { close(); openFindToEdit('photo'); }); },
   });
 }

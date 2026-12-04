@@ -1,6 +1,6 @@
 // CINEVAULT – allgemeine Hilfsfunktionen (keine DOM-Abhängigkeiten, auch in Node testbar)
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export function uid(prefix = 'x') {
   const t = Date.now().toString(36);
@@ -216,4 +216,12 @@ export function download(blob, filename) {
 
 export function dateStamp(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Sichtungsdatum: „März 2026“, „2026“ oder leer (Datum ist optional) */
+export function fmtWatchDate(d) {
+  if (!d) return '';
+  const [y, m] = String(d).split('-');
+  if (!m) return y;
+  return new Date(+y, +m - 1, 1).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
 }
