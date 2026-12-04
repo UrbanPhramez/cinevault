@@ -16,6 +16,8 @@
 .btn-gold { background: var(--gold-soft); color: var(--gold-2); border-color: var(--gold-line); }
 .btn-ghost { background: transparent; border-color: var(--line); }
 .btn-danger { background: var(--err-soft); color: var(--err); border-color: rgba(201,107,107,.3); }
+.btn-ai { background: linear-gradient(135deg, var(--gold-soft), transparent 140%); color: var(--gold-2); border-color: var(--gold-line); }
+.btn-ai svg { flex: none; }
 .btn-sm { min-height: 34px; padding: 0 12px; font-size: 13.5px; border-radius: 10px; }
 .btn-block { width: 100%; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }

@@ -84,6 +84,9 @@ Die Suche nutzt einen **invertierten Index** über Titel, Originaltitel, alterna
 - **Shops:** Such-Vorlagen mit `{q}`, in den Einstellungen anpassbar (`settings.shopTemplates`, `settings.shopsDisabled`).
 - **Wikipedia:** `https://www.wikidata.org/wiki/Special:GoToLinkedPage?site=dewiki,enwiki&itemid=Q…` führt zum deutschen, sonst zum englischen Artikel. Ohne Kennung öffnet sich die Wikipedia-Suche. `wikidataId` wird bei Werken (Metadatenabgleich) und Personen (Profil laden) aus TMDB `external_ids` gespeichert.
 
+## KI-Beratung (`js/services/assistant.js`)
+`mediumPrompt(work, {wishFormat, seasons})` baut die Frage aus lokalen Daten. `assistantUrl()` hängt sie URL-kodiert an den Link des gewählten Dienstes (`ASSISTANTS`). Kein Netzwerkaufruf durch die App. `aiButton()` rendert einen Link mit `data-ask-ai`; der globale Handler in `app.js` bildet die Frage beim Tippen neu (Format aus dem umgebenden Formular), setzt `href` und kopiert die Frage.
+
 ## Texterkennung (`js/services/ocr.js`, `js/views/finder.js`)
 
 - **Technik:** Tesseract.js 7 mit LSTM-Kern (SIMD, relaxed SIMD oder Fallback; die Bibliothek wählt selbst) und deutschen Sprachdaten (`best_int`, 1,3 MB).

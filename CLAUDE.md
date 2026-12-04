@@ -21,7 +21,13 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.2.0, 04.12.2026)
+## Projektstand (Version 1.3.0, 04.12.2026)
+
+### Neu in 1.3.0
+- **„KI fragen“ / „ChatGPT fragen“** (`js/services/assistant.js`, `aiButton` in `components.js`, globaler Klick-Handler `[data-ask-ai]` in `app.js`). Baut eine deutsche Frage (Titel, Jahr, Originaltitel, Regie, Staffeln, vorhandene Formate, gewünschtes Format) und öffnet `https://chatgpt.com/?q=…&hints=search` (bzw. `claude.ai/new?q=`, `perplexity.ai/search?q=`; Auswahl in den Einstellungen, `settings.assistant`). Die Frage wird zusätzlich kopiert, weil der `q`-Parameter inoffiziell ist und ChatGPT die Frage teils nur vorbefüllt statt sendet.
+- Entscheidung: kein API-Aufruf an OpenAI o. Ä. (würde Kosten und einen Schlüssel erfordern, §2). Es wird nur ein Link geöffnet; die Antwort kommt vom Dienst des Nutzers. Ergebnis kann im Notizfeld des Wunsches festgehalten werden.
+- Knopf erscheint: Wunschliste (Hero und Kaufen-Sheet), Wunsch-Editor (übernimmt das gerade gewählte Format), Filmdetail (im Kaufen-Bereich oder in der Knopfzeile neben Trailer/IMDb).
+
 
 ### Neu in 1.2.0 (Wünsche des Nutzers vom 04.12.)
 - **„Gesehen“ ist ein einfacher Schalter** ohne Dialog. Monat und Jahr sind optional (über „Wann?“ bzw. „Sichtung erfassen“). `watchHistory.date` ist `YYYY-MM`, `YYYY` oder `null`; Anzeige über `fmtWatchDate`.

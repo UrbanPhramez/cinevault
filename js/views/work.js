@@ -13,7 +13,7 @@ import { openEditionEditor } from './edition-editor.js';
 import { openWorkEditor } from './work-editor.js';
 import { openWishEditor } from './wishlist.js';
 import { wikipediaUrl } from '../services/links.js';
-import { shopButtons } from '../ui/components.js';
+import { shopButtons, aiButton } from '../ui/components.js';
 import { renderRoute } from '../app.js';
 
 let expandOverview = false;
@@ -200,6 +200,7 @@ export function render(root, { id }, query = {}) {
       <div class="btn-row" style="margin-top:20px">
         ${trailer ? html`<a class="btn" href="https://www.youtube.com/watch?v=${trailer.key}" target="_blank" rel="noopener">${icon('play', 18)}Trailer</a>` : ''}
         ${w.imdbId ? html`<a class="btn" href="https://www.imdb.com/title/${w.imdbId}/" target="_blank" rel="noopener">IMDb öffnen</a>` : ''}
+        ${o.wish || (o.blurayOnly && ['wanted', 'ordered'].includes(w.upgrade?.status)) ? '' : aiButton(w.id, { format: o.blurayOnly ? 'uhd' : null, size: 'md', label: 'Blu-ray oder 4K? KI fragen' })}
       </div>
 
       <div class="actions-bar" style="grid-template-columns:repeat(3,1fr)">
@@ -209,7 +210,7 @@ export function render(root, { id }, query = {}) {
       </div>
 
       ${o.wish || (o.blurayOnly && ['wanted', 'ordered'].includes(w.upgrade?.status)) ? html`<div class="section" style="margin-top:22px"><div class="section-head"><h2>Kaufen</h2><span class="t-caption">${o.wish ? `Wunsch: ${FORMATS[o.wish.format]?.label || ''}` : '4K-Upgrade'}</span></div>
-        ${shopButtons(o.wish ? { title: w.title, format: o.wish.format, editionWish: o.wish.editionWish, seasons: o.wish.seasons, shopUrl: o.wish.shopUrl } : { title: w.title, format: 'uhd' })}</div>` : ''}
+        ${shopButtons(o.wish ? { workId: w.id, title: w.title, format: o.wish.format, editionWish: o.wish.editionWish, seasons: o.wish.seasons, shopUrl: o.wish.shopUrl } : { workId: w.id, title: w.title, format: 'uhd' })}</div>` : ''}
 
       ${castBlock(w)}
 

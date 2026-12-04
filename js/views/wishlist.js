@@ -1,7 +1,7 @@
 // Wunschliste & Kaufplanung
 import { html, render as paint, on, raw, formData } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { topbar, pageTitle, cover, formatBadge, empty, openSheet, toast, confirmDialog, segmented, bindSegmented, priorityBars, hydrateImages, pageHead, tmdbImg, formatPills, shopButtons, openShopSheet } from '../ui/components.js';
+import { topbar, pageTitle, cover, formatBadge, empty, openSheet, toast, confirmDialog, segmented, bindSegmented, priorityBars, hydrateImages, pageHead, tmdbImg, formatPills, shopButtons, openShopSheet, aiButton } from '../ui/components.js';
 import { settings, setSetting } from '../core/repo.js';
 import { buildPayload, shareUrl, shareText } from '../services/share.js';
 import { download as dl } from '../core/util.js';
@@ -36,6 +36,7 @@ export function openWishEditor({ workId }) {
     } },
     content: html`<form onsubmit="return false"><p class="t-caption" style="margin-bottom:14px">${w.title}${w.year ? ` (${w.year})` : ''}</p>
       <div class="t-label" style="margin-bottom:8px">Gewünschtes Format</div>${formatChoice('format', item.format)}
+      <div style="margin-top:10px">${aiButton(workId, { format: item.format, seasons: item.seasons, label: 'Unsicher? KI fragen: Blu-ray oder 4K' })}</div>
       <div class="field" style="margin-top:14px"><label>Gewünschte Edition</label><input class="input" name="editionWish" value="${item.editionWish || ''}" placeholder="z. B. Steelbook, Mediabook"></div>
       ${isTv && maxS ? html`<div class="field" style="margin-top:14px"><span class="label">Gewünschte Staffeln</span><div class="chips">${Array.from({ length: maxS }, (_, i) => i + 1).map(s => html`<label class="chip" style="cursor:pointer;min-width:44px;justify-content:center"><input type="checkbox" data-multi name="seasons" value="${s}" ${raw((item.seasons || []).includes(s) ? 'checked' : '')} style="position:absolute;opacity:0;pointer-events:none">${s}</label>`)}</div></div>` : ''}
       <div class="field-row" style="margin-top:14px">
@@ -44,7 +45,7 @@ export function openWishEditor({ workId }) {
       </div>
       <div class="field" style="margin-top:14px"><label>Status</label><select class="input" name="status"><option value="wanted" ${raw(item.status === 'wanted' ? 'selected' : '')}>Gewünscht</option><option value="ordered" ${raw(item.status === 'ordered' ? 'selected' : '')}>Bestellt</option></select></div>
       <div class="field" style="margin-top:14px"><label>Eigener Produktlink (optional)</label><input class="input" name="shopUrl" inputmode="url" placeholder="https://… z. B. bestimmte Edition bei medimops" value="${item.shopUrl || ''}"><span class="hint">Für eine bestimmte Edition. Ohne Link gibt es Suchknöpfe für medimops, Amazon, MediaMarkt und Saturn.</span></div>
-      <div class="field" style="margin-top:14px"><label>Notizen</label><textarea class="input" name="notes" rows="3">${item.notes || ''}</textarea></div>
+      <div class="field" style="margin-top:14px"><label>Notizen</label><textarea class="input" name="notes" rows="3" placeholder="z. B. Empfehlung der KI: Blu-ray, 4K ist nur hochskaliert">${item.notes || ''}</textarea></div>
       ${ex && ex.status !== 'bought' ? html`<button type="button" class="btn btn-danger btn-block" style="margin-top:22px" data-action="remove">${icon('trash', 18)}Von der Wunschliste entfernen</button>` : ''}
     </form>`,
     onMount(el, close) {
@@ -105,7 +106,7 @@ function heroWish(item) {
       <div style="padding:${w.backdropPath ? 110 : 40}px 16px 16px;color:#F2F0EB"><div class="feature__title">${w.title}</div>
         <div class="feature__meta">${[w.year, `Gewünschtes Format: ${FORMATS[item.format]?.label || '–'}`, item.editionWish].filter(Boolean).join(' · ')}</div></div>
     </a>
-    <div style="margin:14px 0 4px">${shopButtons({ title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl })}</div>
+    <div style="margin:14px 0 4px">${shopButtons({ workId: w.id, title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl })}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 2px">
       <span class="t-small t-muted">Priorität</span><span class="pill ${item.priority === 1 ? 'pill-gold' : ''}">${['', 'Hoch', 'Mittel', 'Niedrig'][item.priority] || 'Mittel'}</span>
     </div>
@@ -165,8 +166,8 @@ export function render(root) {
     on(root, 'click', '[data-up-got]', (e, b) => openEditionEditor({ workId: b.dataset.upGot, preset: { format: 'uhd' } })),
     on(root, 'click', '[data-action=add-upgrade]', () => openUpgradePicker()),
     on(root, 'click', '[data-edit]', (e, b) => openWishEditor({ workId: b.dataset.edit })),
-    on(root, 'click', '[data-shop]', (e, b) => { const it = state.wishlist.get(b.dataset.shop); const w = state.works.get(it.workId); openShopSheet({ title: w.title, format: it.format, editionWish: it.editionWish, seasons: it.seasons, shopUrl: it.shopUrl }); }),
-    on(root, 'click', '[data-up-shop]', (e, b) => { const w = state.works.get(b.dataset.upShop); openShopSheet({ title: w.title, format: 'uhd' }); }),
+    on(root, 'click', '[data-shop]', (e, b) => { const it = state.wishlist.get(b.dataset.shop); const w = state.works.get(it.workId); openShopSheet({ workId: w.id, title: w.title, format: it.format, editionWish: it.editionWish, seasons: it.seasons, shopUrl: it.shopUrl }); }),
+    on(root, 'click', '[data-up-shop]', (e, b) => { const w = state.works.get(b.dataset.upShop); openShopSheet({ workId: w.id, title: w.title, format: 'uhd' }); }),
     on(root, 'click', '[data-action=share]', () => openShareSheet(open)),
     on(root, 'click', '[data-buy]', (e, b) => {
       const item = state.wishlist.get(b.dataset.buy);

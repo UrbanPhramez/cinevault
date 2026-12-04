@@ -16,6 +16,8 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.3**:
+  - Knopf **„ChatGPT fragen“** bei Wünschen, im Wunsch-Editor und auf jeder Filmseite: öffnet ChatGPT (wahlweise Claude oder Perplexity) mit einer fertigen Frage, welche Fassungen es in Deutschland gibt (DVD, Blu-ray, 4K UHD), wie gut die 4K-Fassung ist und ob sich 4K oder Blu-ray lohnt. Die Frage wird zusätzlich in die Zwischenablage kopiert. Keine API, keine Kosten.
 - **Neu in 1.2**:
   - Erfasste Filme lassen sich per **Cover-Foto** (lokale Texterkennung) oder **Barcode** finden und bearbeiten.
   - „Gesehen“ genügt ein Tipp; Monat und Jahr sind optional.

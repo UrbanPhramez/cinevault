@@ -8,6 +8,7 @@ import { icon } from './ui/icons.js';
 import { toast, closeAllSheets } from './ui/components.js';
 import { buildIndex } from './core/search.js';
 import { openAddMenu } from './views/add.js';
+import { mediumPrompt, assistantUrl, assistant, copyPrompt } from './services/assistant.js';
 
 import * as dashboard from './views/dashboard.js';
 import * as collection from './views/collection.js';
@@ -211,6 +212,17 @@ function shell() {
   });
   on(document, 'click', 'a[href^="#/"]:not([href="#/search"])', () => { navFresh = true; navDepth++; });
   on(document, 'click', '[data-add-menu]', (e, b) => openAddMenu(b.dataset.addMenu));
+  // „KI fragen“: Frage frisch bilden (z. B. geändertes Format im Wunsch-Editor), Link aktualisieren und Frage kopieren.
+  on(document, 'click', '[data-ask-ai]', (e, a) => {
+    const w = repo.state.works.get(a.dataset.askAi); if (!w) return;
+    const form = a.closest('form');
+    const format = form?.querySelector('input[name=format]:checked')?.value || a.dataset.aiFormat || null;
+    const seasons = form ? [...form.querySelectorAll('input[name=seasons]:checked')].map(i => +i.value) : (a.dataset.aiSeasons || '').split(',').filter(Boolean).map(Number);
+    const prompt = mediumPrompt(w, { wishFormat: format, seasons });
+    a.href = assistantUrl(prompt);
+    copyPrompt(prompt);
+    toast(`Frage an ${assistant().name} ist auch kopiert – falls sie nicht erscheint: einfügen und senden.`, { duration: 6000 });
+  });
   on(document, 'click', '[data-action=back]', () => back(current.tab === 'more' ? '/more' : '/'));
 }
 

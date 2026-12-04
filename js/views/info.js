@@ -50,7 +50,7 @@ export function render(root) {
     <div class="group-title t-label">Datenschutz</div>
     <div class="panel legal">
       <p>Alle Sammlungsdaten werden ausschließlich lokal auf diesem Gerät (IndexedDB) gespeichert. Es gibt keine Registrierung, keine Werbung, kein Tracking und keinen eigenen Server.</p>
-      <p>Nur wenn du Online-Funktionen nutzt, werden Anfragen direkt von deinem Gerät an TMDB (api.themoviedb.org, image.tmdb.org) bzw. OMDb (omdbapi.com) gesendet – mit Suchbegriff, Film-IDs und deinem API-Schlüssel. Externe Links (IMDb, YouTube, Websuche) öffnen sich im Browser.</p>
+      <p>Nur wenn du Online-Funktionen nutzt, werden Anfragen direkt von deinem Gerät an TMDB (api.themoviedb.org, image.tmdb.org) bzw. OMDb (omdbapi.com) gesendet – mit Suchbegriff, Film-IDs und deinem API-Schlüssel. Externe Links (IMDb, YouTube, Shops, Websuche) öffnen sich im Browser. Der Knopf „ChatGPT fragen“ öffnet den gewählten KI-Dienst mit einer Frage, die Titel, Jahr, Regie und Format enthält; CINEVAULT selbst sendet dabei nichts, es gelten die Datenschutzbestimmungen des Dienstes.</p>
       <p>API-Schlüssel liegen unverschlüsselt im lokalen Speicher dieser App. In einer rein clientseitigen Web-App lassen sie sich nicht vollständig vor dem Nutzer des Geräts schützen. Sie stehen nie im Quellcode und sind standardmäßig nicht in Backups enthalten.</p>
     </div>
     <p class="legal" style="text-align:center;margin-top:26px">Privates, nicht kommerzielles Projekt.<br>Meine Sammlung. Meine Filme. Mein Kino.</p>

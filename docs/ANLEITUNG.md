@@ -159,3 +159,16 @@ Der Film bleibt einmal gespeichert. Die Blu-ray bleibt im Bestand, und der Wunsc
 
 ### Suchfelder
 Die Suchfelder in der Sammlung und beim Hinzufügen haben ein **✕**. Damit löschst du den vorherigen Suchbegriff mit einem Tipp.
+
+## 8. Neu in Version 1.3
+
+### „ChatGPT fragen“: Blu-ray oder 4K?
+Bei jedem Wunsch, im Wunsch-Editor und auf jeder Filmseite gibt es den goldenen Knopf **ChatGPT fragen** (✦).
+- Er öffnet ChatGPT mit einer fertigen Frage: Welche Fassungen gibt es in Deutschland (DVD, Blu-ray, 4K UHD, Steelbook, Mediabook)? Wie wird die 4K-Fassung bewertet (echtes 4K oder hochskaliert, HDR, deutscher Ton)? Lohnt sich 4K oder ist die Blu-ray besser? Am Ende steht eine Empfehlung mit Quellen.
+- Ist die ChatGPT-App installiert, öffnet iOS meist die App, sonst chatgpt.com in Safari.
+- Steht die Frage nur im Eingabefeld, tippe auf Senden. Erscheint sie gar nicht, ist sie bereits kopiert: ins Feld tippen, **Einfügen**, senden.
+- Im Wunsch-Editor übernimmt die Frage das gerade gewählte Format.
+- Die Empfehlung kannst du im Feld **Notizen** des Wunsches festhalten.
+- Unter **Einstellungen → KI-Beratung** lässt sich statt ChatGPT auch Claude oder Perplexity wählen.
+
+Wichtig: Die Antwort stammt von der KI und kann falsch sein. Prüfe die genannten Quellen (z. B. bluray-disc.de), bevor du kaufst.
