@@ -171,4 +171,18 @@ Bei jedem Wunsch, im Wunsch-Editor und auf jeder Filmseite gibt es den goldenen 
 - Die Empfehlung kannst du im Feld **Notizen** des Wunsches festhalten.
 - Unter **Einstellungen → KI-Beratung** lässt sich statt ChatGPT auch Claude oder Perplexity wählen.
 
+Den Knopf gibt es auch hier:
+- **Wünsche → + → Titel suchen:** unter jedem Treffer (z. B. „Der Wüstenplanet“ 1984 und „Dune“ 2021).
+- **Im Formular „Auf die Wunschliste“** nach Antippen eines Treffers. Die Frage übernimmt das gewählte Format.
+- **Wünsche → + → Barcode scannen:** Ist die Nummer unbekannt, fragt „KI fragen: Welche Fassung ist das?“, was sich hinter der EAN verbirgt und ob sie sich lohnt.
+
+**EAN:** Die KI soll zur empfohlenen Fassung die EAN (Barcode-Nummer) nennen, aber nur, wenn sie in einer Quelle steht. Trag sie beim Wunsch ins Feld **EAN der gewünschten Fassung** ein. Scannst du im Laden genau diese Fassung, zeigt CINEVAULT „steht auf deiner Wunschliste“. Beim Kauf wird die EAN in die Edition übernommen. Prüfe die Nummer auf der Hülle – CINEVAULT prüft nur die Prüfziffer.
+
 Wichtig: Die Antwort stammt von der KI und kann falsch sein. Prüfe die genannten Quellen (z. B. bluray-disc.de), bevor du kaufst.
+
+### Filmografie und Filmwissen zum Durchklicken
+- Tippe auf einer Filmseite auf einen Namen (Regie, Filmmusik, Besetzung …). Die Personenseite zeigt Biografie, Daten und die **Filmografie**.
+- Oben wählst du die Funktion: **Regie**, **Filmmusik**, **Drehbuch**, **Schauspiel**, **Produktion** … Kommst du über „Regie“, ist Regie schon ausgewählt. Darunter **Filme** oder **Serien**.
+- Die Liste zeigt alle Titel, die bei TMDB für diese Funktion erfasst sind. Auftritte „als er selbst“ in Dokus zählen nicht als Rolle.
+- Jeder Titel ist antippbar. Filme aus deiner Sammlung öffnen deine Filmseite. Andere Filme öffnen eine Filmseite mit Handlung, Stab, Besetzung, Trailer, Wikipedia, KI-Knopf und **Auf die Wunschliste**. Deren Namen führen wieder zu Personen – so klickst du dich von Spielberg zu „E.T.“ und von dort zu John Williams.
+- Dafür ist Internet und der TMDB-Schlüssel nötig. Gespeichert wird ein fremder Film erst, wenn du ihn hinzufügst.

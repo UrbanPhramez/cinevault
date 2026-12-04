@@ -247,9 +247,12 @@ export async function refreshRatings({ maxAgeDays = pref('ratingMaxAgeDays'), wo
 
 // ---------------------------------------------------------------- Personen
 export async function loadPerson(personId, { force = false } = {}) {
-  const p = state.persons.get(personId);
+  // Personen außerhalb der eigenen Sammlung (über Filmografie/Film-Vorschau erreicht): ID-Schema p_<TMDB-ID>
+  const m = /^p_(\d+)$/.exec(personId);
+  const p = state.persons.get(personId) || (m ? { id: personId, tmdbId: +m[1], name: '', createdAt: nowISO() } : null);
   if (!p?.tmdbId) return p;
-  if (!force && p.fetchedAt && Date.now() - Date.parse(p.fetchedAt) < 60 * 864e5) return p;
+  const stale = p.filmography?.length && !p.filmography[0].groups; // Filmografie aus Version < 1.3 ohne Funktionen
+  if (!force && !stale && p.fetchedAt && Date.now() - Date.parse(p.fetchedAt) < 60 * 864e5) return p;
   const d = await tmdb.person(p.tmdbId);
   let bio = d.biography || '', bioLang = 'de';
   if (!bio) { try { bio = await tmdb.personEnglishBio(p.tmdbId); bioLang = 'en'; } catch { /* optional */ } }

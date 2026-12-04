@@ -28,6 +28,7 @@ import * as review from './views/review.js';
 import * as info from './views/info.js';
 import * as shared from './views/shared.js';
 import * as foryou from './views/foryou.js';
+import * as titleView from './views/title.js';
 
 const ROUTES = [
   ['/', dashboard, 'home'],
@@ -37,6 +38,7 @@ const ROUTES = [
   ['/more', more, 'more'],
   ['/work/:id', work, null],
   ['/person/:id', person, null],
+  ['/title/:type/:id', titleView, null],
   ['/add', add, null],
   ['/collections', franchises, 'more'],
   ['/collections/:id', franchises, 'more'],
@@ -212,13 +214,17 @@ function shell() {
   });
   on(document, 'click', 'a[href^="#/"]:not([href="#/search"])', () => { navFresh = true; navDepth++; });
   on(document, 'click', '[data-add-menu]', (e, b) => openAddMenu(b.dataset.addMenu));
-  // „KI fragen“: Frage frisch bilden (z. B. geändertes Format im Wunsch-Editor), Link aktualisieren und Frage kopieren.
+  // „KI fragen“: Frage frisch bilden (z. B. geändertes Format im Formular), Link aktualisieren und Frage kopieren.
   on(document, 'click', '[data-ask-ai]', (e, a) => {
-    const w = repo.state.works.get(a.dataset.askAi); if (!w) return;
-    const form = a.closest('form');
-    const format = form?.querySelector('input[name=format]:checked')?.value || a.dataset.aiFormat || null;
-    const seasons = form ? [...form.querySelectorAll('input[name=seasons]:checked')].map(i => +i.value) : (a.dataset.aiSeasons || '').split(',').filter(Boolean).map(Number);
-    const prompt = mediumPrompt(w, { wishFormat: format, seasons });
+    let prompt = a.dataset.aiPrompt;
+    if (a.dataset.aiInfo) {
+      const form = a.closest('form');
+      const field = a.dataset.aiFormatField || 'format';
+      const format = form?.querySelector(`input[name=${field}]:checked`)?.value || a.dataset.aiFormat || null;
+      const seasons = form?.querySelector('input[name=seasons]') ? [...form.querySelectorAll('input[name=seasons]:checked')].map(i => +i.value) : (a.dataset.aiSeasons || '').split(',').filter(Boolean).map(Number);
+      const ean = (form?.querySelector('input[name=wishEan]')?.value || a.dataset.aiEan || '').replace(/\D/g, '');
+      try { prompt = mediumPrompt(JSON.parse(a.dataset.aiInfo), { wishFormat: format, seasons, ean }); } catch { /* gespeicherte Frage verwenden */ }
+    }
     a.href = assistantUrl(prompt);
     copyPrompt(prompt);
     toast(`Frage an ${assistant().name} ist auch kopiert – falls sie nicht erscheint: einfügen und senden.`, { duration: 6000 });

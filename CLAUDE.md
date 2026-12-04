@@ -26,6 +26,10 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 ### Neu in 1.3.0
 - **„KI fragen“ / „ChatGPT fragen“** (`js/services/assistant.js`, `aiButton` in `components.js`, globaler Klick-Handler `[data-ask-ai]` in `app.js`). Baut eine deutsche Frage (Titel, Jahr, Originaltitel, Regie, Staffeln, vorhandene Formate, gewünschtes Format) und öffnet `https://chatgpt.com/?q=…&hints=search` (bzw. `claude.ai/new?q=`, `perplexity.ai/search?q=`; Auswahl in den Einstellungen, `settings.assistant`). Die Frage wird zusätzlich kopiert, weil der `q`-Parameter inoffiziell ist und ChatGPT die Frage teils nur vorbefüllt statt sendet.
 - Entscheidung: kein API-Aufruf an OpenAI o. Ä. (würde Kosten und einen Schlüssel erfordern, §2). Es wird nur ein Link geöffnet; die Antwort kommt vom Dienst des Nutzers. Ergebnis kann im Notizfeld des Wunsches festgehalten werden.
+- `aiButton(subject)`: subject = Werk-ID | Info-Objekt (`candInfo` für TMDB-Treffer) | `{ ean }` (`eanPrompt`). Formular-Format wird per `formatField` gelesen (`wishFormat` im TMDB-Sheet). Die Frage bittet um EANs, aber nur aus Quellen (keine geratenen Nummern).
+- **Wunsch-EAN** (`wishlist.ean`, Feld `wishEan`): Prüfziffer geprüft; `openEanResultSheet` erkennt gewünschte EANs; „Erhalten“ übernimmt die EAN in die Edition.
+- **Filmografie nach Funktion** (`person.js`): `mapFilmography` liefert `groups` (cast | CREW_GROUPS-Key) und lässt „Self“-Auftritte weg. Filter-Chips nach Funktion (Vorauswahl: `?role=` aus dem Link, sonst `knownFor`) und Filme/Serien. Alte Filmografien ohne `groups` werden automatisch neu geladen.
+- **Film-Vorschau** `#/title/:type/:id` (`views/title.js`): TMDB-Daten nur im Speicher; bei vorhandenem Werk Weiterleitung auf `#/work/…`. Personen außerhalb der Sammlung: `#/person/p_<TMDB-ID>` – `loadPerson` legt sie bei Bedarf an (Personen-Cache).
 - Knopf erscheint: Wunschliste (Hero und Kaufen-Sheet), Wunsch-Editor (übernimmt das gerade gewählte Format), Filmdetail (im Kaufen-Bereich oder in der Knopfzeile neben Trailer/IMDb).
 
 

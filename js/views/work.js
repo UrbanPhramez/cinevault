@@ -27,7 +27,7 @@ function crewBlock(workId) {
     if (g && !groups[g].some(x => x.personId === c.personId)) groups[g].push(c);
   }
   const card = (g, key) => html`<div class="crew-card${key ? ' key' : ''}"><div class="t-label">${g.key === 'director' ? icon('film', 14) : g.key === 'composer' ? icon('music', 14) : ''}${g.label}</div>
-    ${groups[g.key].length ? groups[g.key].slice(0, 8).map(c => html`<a href="#/person/${c.personId}">${c.name}</a>`) : html`<span class="t-faint t-small">nicht erfasst</span>`}
+    ${groups[g.key].length ? groups[g.key].slice(0, 8).map(c => html`<a href="#/person/${c.personId}?role=${g.key}">${c.name}</a>`) : html`<span class="t-faint t-small">nicht erfasst</span>`}
     ${groups[g.key].length > 8 ? html`<span class="t-caption">+${groups[g.key].length - 8} weitere</span>` : ''}</div>`;
   const others = CREW_GROUPS.filter(g => !['director', 'composer'].includes(g.key) && groups[g.key].length);
   return html`<div class="crew">${card(CREW_GROUPS[0], true)}${card(CREW_GROUPS[1], true)}${others.map(g => card(g, false))}</div>
@@ -113,7 +113,7 @@ function castBlock(w) {
   const cast = (idx.creditsByWork.get(w.id) || []).filter(c => c.kind === 'cast').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   if (!cast.length) return '';
   return html`<div class="section"><div class="section-head"><h2>Besetzung</h2><button class="link" data-action="full-cast">Besetzung & Stab (${fmtNumber((idx.creditsByWork.get(w.id) || []).length)})</button></div>
-    <div class="portraits">${cast.slice(0, 9).map(c => portrait(state.persons.get(c.personId) || { name: c.name }, c.character, `#/person/${c.personId}`))}</div></div>`;
+    <div class="portraits">${cast.slice(0, 9).map(c => portrait(state.persons.get(c.personId) || { name: c.name }, c.character, `#/person/${c.personId}?role=cast`))}</div></div>`;
 }
 
 function detailsBlock(w) {
@@ -210,7 +210,7 @@ export function render(root, { id }, query = {}) {
       </div>
 
       ${o.wish || (o.blurayOnly && ['wanted', 'ordered'].includes(w.upgrade?.status)) ? html`<div class="section" style="margin-top:22px"><div class="section-head"><h2>Kaufen</h2><span class="t-caption">${o.wish ? `Wunsch: ${FORMATS[o.wish.format]?.label || ''}` : '4K-Upgrade'}</span></div>
-        ${shopButtons(o.wish ? { workId: w.id, title: w.title, format: o.wish.format, editionWish: o.wish.editionWish, seasons: o.wish.seasons, shopUrl: o.wish.shopUrl } : { workId: w.id, title: w.title, format: 'uhd' })}</div>` : ''}
+        ${shopButtons(o.wish ? { workId: w.id, title: w.title, format: o.wish.format, editionWish: o.wish.editionWish, seasons: o.wish.seasons, shopUrl: o.wish.shopUrl, ean: o.wish.ean } : { workId: w.id, title: w.title, format: 'uhd' })}</div>` : ''}
 
       ${castBlock(w)}
 
@@ -349,11 +349,12 @@ function openCastSheet(id) {
   const groups = CREW_GROUPS.map(g => ({ g, list: all.filter(c => c.kind === 'crew' && g.jobs.includes(c.job)).filter((c, i, a) => a.findIndex(x => x.personId === c.personId) === i) })).filter(x => x.list.length);
   const row = (c, role) => {
     const p = state.persons.get(c.personId) || { name: c.name };
+    const href = `#/person/${c.personId}?role=${c.kind === 'cast' ? 'cast' : groupOfJob(c.job) || ''}`;
     return html`<div class="row row--compact" style="grid-template-columns:auto 1fr auto auto">
-      <a href="#/person/${c.personId}" style="width:40px;font-size:12px">${avatar(p)}</a>
-      <a class="row__main" href="#/person/${c.personId}"><div class="row__title">${c.name}</div><div class="row__sub">${role}</div></a>
+      <a href="${href}" style="width:40px;font-size:12px">${avatar(p)}</a>
+      <a class="row__main" href="${href}"><div class="row__title">${c.name}</div><div class="row__sub">${role}</div></a>
       <a class="icon-btn" href="${wikipediaUrl({ wikidataId: p.wikidataId, name: c.name })}" target="_blank" rel="noopener" aria-label="${c.name} bei Wikipedia" title="Wikipedia${p.wikidataId ? '' : ' (Suche)'}">${icon('wiki', 20)}</a>
-      <a class="icon-btn" href="#/person/${c.personId}" aria-label="Profil">${icon('chevronRight', 16)}</a>
+      <a class="icon-btn" href="${href}" aria-label="Profil">${icon('chevronRight', 16)}</a>
     </div>`;
   };
   openSheet({

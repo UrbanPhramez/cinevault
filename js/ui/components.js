@@ -274,23 +274,28 @@ export function portrait(person, role, href) {
 
 // ---------------------------------------------------------------- Shops
 import { shopLinks, shopQuery } from '../services/links.js';
-import { mediumPrompt, assistantUrl, assistant } from '../services/assistant.js';
-/** „ChatGPT fragen“: öffnet den KI-Dienst mit fertiger Frage zur Medienwahl (Blu-ray oder 4K?). */
-export function aiButton(workId, { format = null, seasons = [], size = 'sm', block = false, label = null } = {}) {
-  const w = state.works.get(workId);
-  if (!w) return '';
-  const url = assistantUrl(mediumPrompt(w, { wishFormat: format, seasons }));
-  return html`<a class="btn${size === 'sm' ? ' btn-sm' : ''} btn-ai${block ? ' btn-block' : ''}" href="${url}" target="_blank" rel="noopener" data-ask-ai="${workId}" data-ai-format="${format || ''}" data-ai-seasons="${(seasons || []).join(',')}">${icon('sparkle', size === 'sm' ? 15 : 18)}${label || `${assistant().name} fragen`}</a>`;
+import { mediumPrompt, eanPrompt, assistantUrl, assistant, infoOf } from '../services/assistant.js';
+/**
+ * „ChatGPT fragen“: öffnet den KI-Dienst mit fertiger Frage (Blu-ray oder 4K? EAN?).
+ * subject: Werk-ID (eigene Datenbank) | Info-Objekt (Online-Treffer, siehe candInfo) | { ean } (gescannter Barcode)
+ * formatField: Name der Format-Auswahl im umgebenden Formular – die Frage übernimmt beim Tippen das gewählte Format.
+ */
+export function aiButton(subject, { format = null, seasons = [], ean = '', formatField = 'format', size = 'sm', block = false, label = null } = {}) {
+  const byEan = subject && typeof subject === 'object' && subject.ean && !subject.title;
+  const info = byEan ? null : typeof subject === 'string' ? infoOf(subject) : subject;
+  if (!byEan && !info) return '';
+  const prompt = byEan ? eanPrompt(subject.ean) : mediumPrompt(info, { wishFormat: format, seasons, ean });
+  return html`<a class="btn${size === 'sm' ? ' btn-sm' : ''} btn-ai${block ? ' btn-block' : ''}" href="${assistantUrl(prompt)}" target="_blank" rel="noopener" data-ask-ai data-ai-prompt="${prompt}" data-ai-info="${info ? JSON.stringify(info) : ''}" data-ai-format-field="${formatField}" data-ai-format="${format || ''}" data-ai-seasons="${(seasons || []).join(',')}" data-ai-ean="${ean || ''}">${icon('sparkle', size === 'sm' ? 15 : 18)}${label || `${assistant().name} fragen`}</a>`;
 }
 /** Kleine Shop-Knöpfe (öffnen die Shop-Suche in neuem Tab) */
 export function shopButtons(item, { size = 'sm' } = {}) {
-  return html`<div class="pills shop-row">${item.workId ? aiButton(item.workId, { format: item.format, seasons: item.seasons, size }) : ''}${item.shopUrl ? html`<a class="btn btn-${size} btn-gold" href="${item.shopUrl}" target="_blank" rel="noopener">${icon('cart', 15)}Mein Link</a>` : ''}${shopLinks(item).map(s => html`<a class="btn btn-${size} btn-ghost" href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`)}</div>`;
+  return html`<div class="pills shop-row">${item.workId ? aiButton(item.workId, { format: item.format, seasons: item.seasons, ean: item.ean || '', size }) : ''}${item.shopUrl ? html`<a class="btn btn-${size} btn-gold" href="${item.shopUrl}" target="_blank" rel="noopener">${icon('cart', 15)}Mein Link</a>` : ''}${shopLinks(item).map(s => html`<a class="btn btn-${size} btn-ghost" href="${s.url}" target="_blank" rel="noopener">${s.name}</a>`)}</div>`;
 }
 export function openShopSheet(item) {
   openSheet({
     title: 'Kaufen',
     content: html`<p class="t-caption" style="margin-bottom:12px">Suche nach „${shopQuery(item)}“ – Preise und genaue Edition bitte im Shop prüfen.</p>
-      ${item.workId ? html`<div style="margin-bottom:14px">${aiButton(item.workId, { format: item.format, seasons: item.seasons, size: 'md', block: true, label: `${assistant().name} fragen: Blu-ray oder 4K?` })}<p class="hint" style="margin-top:6px">Öffnet ${assistant().name} mit einer fertigen Frage: welche Fassungen es in Deutschland gibt und welche sich lohnt.</p></div>` : ''}
+      ${item.workId ? html`<div style="margin-bottom:14px">${aiButton(item.workId, { format: item.format, seasons: item.seasons, ean: item.ean || '', size: 'md', block: true, label: `${assistant().name} fragen: Blu-ray oder 4K?` })}<p class="hint" style="margin-top:6px">Öffnet ${assistant().name} mit einer fertigen Frage: welche Fassungen es in Deutschland gibt und welche sich lohnt.</p></div>` : ''}
       <div class="group">
         ${item.shopUrl ? html`<a class="cell" href="${item.shopUrl}" target="_blank" rel="noopener"><span class="cell__icon">${icon('cart', 18)}</span><span class="cell__main"><span class="cell__title">Mein gespeicherter Produktlink</span><div class="cell__sub t-clip">${item.shopUrl}</div></span>${icon('external', 16)}</a>` : ''}
         ${shopLinks(item).map(s => html`<a class="cell" href="${s.url}" target="_blank" rel="noopener"><span class="cell__icon">${icon('cart', 18)}</span><span class="cell__main cell__title">${s.name}</span>${icon('external', 16)}</a>`)}

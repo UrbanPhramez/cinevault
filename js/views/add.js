@@ -1,7 +1,8 @@
 // Neue Filme hinzufügen: Online-Suche (TMDB), IMDb-Link, Barcode, manuell
 import { html, render as paint, on, raw, formData } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { topbar, openSheet, notice, toast, segmented, bindSegmented, formatBadges, hydrateImages, cover } from '../ui/components.js';
+import { topbar, openSheet, notice, toast, segmented, bindSegmented, formatBadges, hydrateImages, cover, aiButton } from '../ui/components.js';
+import { candInfo } from '../services/assistant.js';
 import { state, idx, commit, findWorkByTmdb } from '../core/repo.js';
 import { ownership } from '../core/status.js';
 import { FORMATS, EDITION_TYPES, newEdition, newInventory, isSeriesType } from '../core/model.js';
@@ -91,7 +92,9 @@ export async function openTmdbAddSheet(tmdbType, tmdbId, { preset = {} } = {}) {
       </div>
       <div data-part="wish" ${raw(t === 'wish' ? '' : 'hidden')}>
         <div class="group-title t-label">Gewünschtes Format</div>${formatChoice('wishFormat', 'uhd')}
+        <div style="margin-top:10px">${aiButton({ ...candInfo({ ...f, tmdbType }), directors: details.credits.filter(c => c.job === 'Director').map(c => c.name).slice(0, 2) }, { format: 'uhd', formatField: 'wishFormat', label: 'Unsicher? KI fragen: Blu-ray oder 4K' })}</div>
         <div class="field" style="margin-top:12px"><label>Gewünschte Edition (optional)</label><input class="input" name="editionWish" placeholder="z. B. Steelbook"></div>
+        <div class="field" style="margin-top:12px"><label>EAN der gewünschten Fassung (optional)</label><input class="input" name="wishEan" inputmode="numeric" placeholder="z. B. aus der KI-Antwort" value="${preset.ean || pendingEan || ''}"><span class="hint">Wird beim Kauf in die Edition übernommen; ein Scan im Laden erkennt den Wunsch.</span></div>
         <div class="field-row" style="margin-top:14px">
           <div class="field"><label>Priorität</label><select class="input" name="priority"><option value="1">Hoch</option><option value="2" selected>Mittel</option><option value="3">Niedrig</option></select></div>
           <div class="field"><label>Wunschpreis (€)</label><input class="input" name="targetPrice" inputmode="decimal"></div>
@@ -119,6 +122,8 @@ export async function openTmdbAddSheet(tmdbType, tmdbId, { preset = {} } = {}) {
   on(sheet.el, 'click', '[data-action=save]', async (e, b) => {
     const d = formData(sheet.el.querySelector('#add-form'));
     if (d.target !== 'wish' && d.ean && !isValidEan(d.ean)) { toast('Die EAN hat keine gültige Prüfziffer.', { tone: 'warn' }); return; }
+    const wishEan = (d.wishEan || '').replace(/\D/g, '');
+    if (d.target === 'wish' && wishEan && !isValidEan(wishEan)) { toast('Die EAN hat keine gültige Prüfziffer – bitte prüfen.', { tone: 'warn' }); return; }
     b.disabled = true; b.innerHTML = '<span class="spinner"></span> Speichere …';
     const seasons = isTv ? (d.seasons?.length ? d.seasons.map(Number) : parseSeasonsText(d.seasonsText)) : [];
     try {
@@ -126,7 +131,7 @@ export async function openTmdbAddSheet(tmdbType, tmdbId, { preset = {} } = {}) {
         const ops = [];
         if (d.notes) w.notes = d.notes;
         if (d.target === 'wish') {
-          ops.push({ store: 'wishlist', put: { id: uid('wl'), workId: w.id, format: d.wishFormat, editionWish: d.editionWish, priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: '', status: 'wanted', seasons: [], createdAt: nowISO(), updatedAt: nowISO() } });
+          ops.push({ store: 'wishlist', put: { id: uid('wl'), workId: w.id, format: d.wishFormat, editionWish: d.editionWish, ean: wishEan, priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: '', status: 'wanted', seasons: [], createdAt: nowISO(), updatedAt: nowISO() } });
         } else {
           const ed = newEdition({ workId: w.id, format: d.format, types: d.types || [], label: d.label.trim(), seasons, ean: (d.ean || '').replace(/\D/g, '') });
           ops.push({ store: 'editions', put: ed });
@@ -213,6 +218,8 @@ export function openEanResultSheet(ean) {
     if (wid) { go(`/work/${wid}`); return; }
     const box = hits.find(h => h.boxSetId); if (box) { go(`/boxsets/${box.boxSetId}`); return; }
   }
+  const wished = [...state.wishlist.values()].find(x => x.status !== 'bought' && x.ean && x.ean === String(ean).replace(/\D/g, ''));
+  if (wished && state.works.get(wished.workId)) { toast('Diese Fassung steht auf deiner Wunschliste.', { check: true }); go(`/work/${wished.workId}`); return; }
   openSheet({
     title: `EAN ${ean}`,
     content: html`
@@ -222,7 +229,8 @@ export function openEanResultSheet(ean) {
       <div class="rows" data-role="hits" style="margin-top:6px"></div>
       <div class="group-title t-label">Neuer Film</div>
       <div class="btn-row" style="flex-direction:column">
-        <button class="btn" data-action="online">${icon('globe', 18)}Online suchen und mit EAN anlegen</button>
+        ${aiButton({ ean }, { size: 'md', label: 'KI fragen: Welche Fassung ist das – lohnt sie sich?' })}
+        <button class="btn" data-action="online">${icon('globe', 18)}${target === 'wish' ? 'Titel suchen und mit EAN vormerken' : 'Online suchen und mit EAN anlegen'}</button>
         <button class="btn" data-action="manual">${icon('edit', 18)}Manuell anlegen</button>
         <a class="btn btn-ghost" href="https://www.google.com/search?q=${encodeURIComponent(ean)}+blu-ray" target="_blank" rel="noopener">${icon('external', 18)}Produkt im Web nachschlagen</a>
       </div>
@@ -235,7 +243,7 @@ export function openEanResultSheet(ean) {
         hydrateImages(hitsEl);
       });
       on(el, 'click', '[data-link]', (e, b) => { close(); linkEanToWork(b.dataset.link, ean); });
-      on(el, 'click', '[data-action=online]', () => { pendingEan = ean; mode = 'online'; close(); go('/add?mode=online'); });
+      on(el, 'click', '[data-action=online]', () => { pendingEan = ean; mode = 'online'; close(); go(`/add?mode=online${target === 'wish' ? '&target=wish' : ''}`); });
       on(el, 'click', '[data-action=manual]', () => { close(); openWorkEditor({ preset: { ean } }); });
     },
   });
@@ -281,11 +289,12 @@ function drawOnline(root) {
     : s.q && !s.results.length ? html`<p class="t-muted t-small" style="margin-top:16px">Keine Treffer für „${s.q}“.</p>`
     : html`<div class="rows">${s.results.map(c => {
       const local = findWorkByTmdb(c.tmdbType, c.tmdbId);
-      return html`<button class="row row--detailed" style="width:100%;text-align:left" data-tmdb="${c.tmdbType}:${c.tmdbId}">
+      const ai = target === 'wish' ? html`<div class="row-ai">${aiButton(local ? local.id : candInfo(c), { format: local && ownership(local.id).blurayOnly ? 'uhd' : null, label: 'Blu-ray oder 4K? KI fragen' })}</div>` : '';
+      return html`<div class="row-wrap${ai ? ' has-ai' : ''}"><button class="row row--detailed" style="width:100%;text-align:left" data-tmdb="${c.tmdbType}:${c.tmdbId}">
         <div class="cover"><div class="cover-type"><div class="cover-type__title">${c.title}</div><div class="cover-type__year">${c.year || ''}</div></div>${c.posterPath ? raw(`<img src="${tmdb.img(c.posterPath, 'w185')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div>
         <div class="row__main"><div class="row__title">${c.title}</div><div class="row__sub">${[c.year, c.originalTitle !== c.title ? c.originalTitle : null, c.tmdbType === 'tv' ? 'Serie' : 'Film'].filter(Boolean).join(' · ')}</div>
         ${local ? html`<div class="row__sub"><span class="status ${ownership(local.id).tone}">${ownership(local.id).label}</span></div>` : ''}</div>
-        <div class="row__end">${icon(local ? 'chevronRight' : 'plus', 20)}</div></button>`;
+        <div class="row__end">${icon(local ? 'chevronRight' : 'plus', 20)}</div></button>${ai}</div>`;
     })}</div>`);
 }
 

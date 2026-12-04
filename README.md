@@ -18,6 +18,8 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
 - **Neu in 1.3**:
   - Knopf **„ChatGPT fragen“** bei Wünschen, im Wunsch-Editor und auf jeder Filmseite: öffnet ChatGPT (wahlweise Claude oder Perplexity) mit einer fertigen Frage, welche Fassungen es in Deutschland gibt (DVD, Blu-ray, 4K UHD), wie gut die 4K-Fassung ist und ob sich 4K oder Blu-ray lohnt. Die Frage wird zusätzlich in die Zwischenablage kopiert. Keine API, keine Kosten.
+  - Der KI-Knopf erscheint auch direkt bei den Suchtreffern unter **Wünsche → Titel suchen** und beim **Barcode** („Welche Fassung ist das?“). Die KI soll auch die EAN der empfohlenen Fassung nennen – nur belegte Nummern. Wünsche haben ein EAN-Feld; ein Scan im Laden erkennt den Wunsch, beim Kauf wird die EAN übernommen.
+  - **Filmografie nach Funktion:** Auf der Personenseite nur Regie, Filmmusik, Drehbuch, Schauspiel usw., getrennt nach Filmen und Serien. Jeder Titel ist antippbar; Filme außerhalb der Sammlung öffnen eine Filmseite (live von TMDB) mit Stab und Besetzung, deren Namen wieder zu Personen führen.
 - **Neu in 1.2**:
   - Erfasste Filme lassen sich per **Cover-Foto** (lokale Texterkennung) oder **Barcode** finden und bearbeiten.
   - „Gesehen“ genügt ein Tipp; Monat und Jahr sind optional.

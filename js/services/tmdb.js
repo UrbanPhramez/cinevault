@@ -2,7 +2,7 @@
 // Schlüssel wird ausschließlich lokal auf dem Gerät gespeichert, nie im Quellcode.
 import { fetchJson, RateLimiter, ApiError } from './http.js';
 import { pref } from '../core/prefs.js';
-import { CREW_JOBS } from '../core/model.js';
+import { CREW_JOBS, groupOfJob } from '../core/model.js';
 import { fold, titleSimilarity } from '../core/util.js';
 
 const BASE = 'https://api.themoviedb.org/3';
@@ -219,19 +219,29 @@ export function mapTv(d) {
   return { fields, credits, collection: null, seasons };
 }
 
-/** Filmografie einer Person kompakt aufbereiten. */
+/**
+ * Filmografie einer Person kompakt aufbereiten.
+ * groups: 'cast' oder Stab-Gruppe (director, composer, writer, producer, exec, camera, editor) –
+ * damit lässt sich die Filmografie nach Funktion filtern (z. B. nur Regie).
+ * Auftritte „als er/sie selbst“ (Dokus, Making-ofs) werden nicht als Rolle gezählt.
+ */
 export function mapFilmography(p) {
   const map = new Map();
-  const add = (x, role) => {
+  const add = (x, role, group) => {
     if (x.media_type !== 'movie' && x.media_type !== 'tv') return;
     if (x.media_type === 'tv' && (x.genre_ids || []).some(g => [10763, 10767, 10764].includes(g))) return; // News/Talk/Reality
     const key = `${x.media_type}:${x.id}`;
     const date = x.release_date || x.first_air_date || '';
-    const cur = map.get(key) || { tmdbType: x.media_type, tmdbId: x.id, title: x.title || x.name, originalTitle: x.original_title || x.original_name, year: date ? +date.slice(0, 4) : null, posterPath: x.poster_path, popularity: x.popularity || 0, roles: [] };
+    const cur = map.get(key) || { tmdbType: x.media_type, tmdbId: x.id, title: x.title || x.name, originalTitle: x.original_title || x.original_name, year: date ? +date.slice(0, 4) : null, date: date || null, posterPath: x.poster_path, popularity: x.popularity || 0, documentary: (x.genre_ids || []).includes(99), roles: [], groups: [] };
     if (role && !cur.roles.includes(role)) cur.roles.push(role);
+    if (group && !cur.groups.includes(group)) cur.groups.push(group);
     map.set(key, cur);
   };
-  for (const c of p.combined_credits?.cast || []) add(c, c.character ? `als ${c.character}` : 'Darsteller');
-  for (const c of p.combined_credits?.crew || []) add(c, CREW_JOBS[c.job] || null);
-  return [...map.values()].sort((a, b) => (b.year || 0) - (a.year || 0));
+  const SELF = /^(self|himself|herself|themselves|selbst|sich selbst)\b|\b(self|himself|herself)\s*(\(|-|$)|archive footage|archivmaterial/i;
+  for (const c of p.combined_credits?.cast || []) {
+    if (SELF.test(c.character || '')) continue;
+    add(c, c.character ? `als ${c.character}` : 'Darsteller', 'cast');
+  }
+  for (const c of p.combined_credits?.crew || []) add(c, CREW_JOBS[c.job] || null, groupOfJob(c.job));
+  return [...map.values()].filter(f => f.roles.length).sort((a, b) => (b.date || '9999').localeCompare(a.date || '9999'));
 }

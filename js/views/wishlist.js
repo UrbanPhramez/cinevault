@@ -10,7 +10,7 @@ import { searchWorks } from '../core/search.js';
 import { state, idx, commit } from '../core/repo.js';
 import { ownership, seasonStatus } from '../core/status.js';
 import { FORMATS, seasonsLabel, isSeriesType } from '../core/model.js';
-import { fmtMoney, parseNumber, uid, nowISO, compareText, fmtNumber } from '../core/util.js';
+import { fmtMoney, parseNumber, uid, nowISO, compareText, fmtNumber, isValidEan } from '../core/util.js';
 import { openEditionEditor } from './edition-editor.js';
 import { formatChoice, bindChipInputs } from './add.js';
 import { saveFile, collectionCsv } from '../services/backup.js';
@@ -31,13 +31,16 @@ export function openWishEditor({ workId }) {
     title: ex && ex.status !== 'bought' ? 'Wunsch bearbeiten' : 'Auf die Wunschliste', full: isTv,
     primary: { label: 'Sichern', onClick: async ({ el }) => {
       const d = formData(el.querySelector('form'));
-      await commit([{ store: 'wishlist', put: { ...item, format: d.format, editionWish: d.editionWish.trim(), priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: d.notes.trim(), shopUrl: /^https?:\/\//i.test(d.shopUrl.trim()) ? d.shopUrl.trim() : '', status: d.status, seasons: (d.seasons || []).map(Number), updatedAt: nowISO() } }]);
+      const ean = (d.wishEan || '').replace(/\D/g, '');
+      if (ean && !isValidEan(ean)) { toast('Die EAN hat keine gültige Prüfziffer – bitte prüfen.', { tone: 'warn' }); return false; }
+      await commit([{ store: 'wishlist', put: { ...item, ean, format: d.format, editionWish: d.editionWish.trim(), priority: +d.priority, targetPrice: parseNumber(d.targetPrice), notes: d.notes.trim(), shopUrl: /^https?:\/\//i.test(d.shopUrl.trim()) ? d.shopUrl.trim() : '', status: d.status, seasons: (d.seasons || []).map(Number), updatedAt: nowISO() } }]);
       toast('Wunschliste aktualisiert.', { check: true });
     } },
     content: html`<form onsubmit="return false"><p class="t-caption" style="margin-bottom:14px">${w.title}${w.year ? ` (${w.year})` : ''}</p>
       <div class="t-label" style="margin-bottom:8px">Gewünschtes Format</div>${formatChoice('format', item.format)}
-      <div style="margin-top:10px">${aiButton(workId, { format: item.format, seasons: item.seasons, label: 'Unsicher? KI fragen: Blu-ray oder 4K' })}</div>
+      <div style="margin-top:10px">${aiButton(workId, { format: item.format, seasons: item.seasons, ean: item.ean || '', label: 'Unsicher? KI fragen: Blu-ray oder 4K' })}</div>
       <div class="field" style="margin-top:14px"><label>Gewünschte Edition</label><input class="input" name="editionWish" value="${item.editionWish || ''}" placeholder="z. B. Steelbook, Mediabook"></div>
+      <div class="field" style="margin-top:14px"><label>EAN der gewünschten Fassung (optional)</label><input class="input" name="wishEan" inputmode="numeric" value="${item.ean || ''}" placeholder="z. B. aus der KI-Antwort"><span class="hint">Wird beim Kauf in die Edition übernommen; ein Scan im Laden erkennt den Wunsch.</span></div>
       ${isTv && maxS ? html`<div class="field" style="margin-top:14px"><span class="label">Gewünschte Staffeln</span><div class="chips">${Array.from({ length: maxS }, (_, i) => i + 1).map(s => html`<label class="chip" style="cursor:pointer;min-width:44px;justify-content:center"><input type="checkbox" data-multi name="seasons" value="${s}" ${raw((item.seasons || []).includes(s) ? 'checked' : '')} style="position:absolute;opacity:0;pointer-events:none">${s}</label>`)}</div></div>` : ''}
       <div class="field-row" style="margin-top:14px">
         <div class="field"><label>Priorität</label><select class="input" name="priority">${[[1, 'Hoch'], [2, 'Mittel'], [3, 'Niedrig']].map(([v, l]) => html`<option value="${v}" ${raw(item.priority === v ? 'selected' : '')}>${l}</option>`)}</select></div>
@@ -106,7 +109,7 @@ function heroWish(item) {
       <div style="padding:${w.backdropPath ? 110 : 40}px 16px 16px;color:#F2F0EB"><div class="feature__title">${w.title}</div>
         <div class="feature__meta">${[w.year, `Gewünschtes Format: ${FORMATS[item.format]?.label || '–'}`, item.editionWish].filter(Boolean).join(' · ')}</div></div>
     </a>
-    <div style="margin:14px 0 4px">${shopButtons({ workId: w.id, title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl })}</div>
+    <div style="margin:14px 0 4px">${shopButtons({ workId: w.id, title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl, ean: item.ean })}</div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 2px">
       <span class="t-small t-muted">Priorität</span><span class="pill ${item.priority === 1 ? 'pill-gold' : ''}">${['', 'Hoch', 'Mittel', 'Niedrig'][item.priority] || 'Mittel'}</span>
     </div>
@@ -166,12 +169,12 @@ export function render(root) {
     on(root, 'click', '[data-up-got]', (e, b) => openEditionEditor({ workId: b.dataset.upGot, preset: { format: 'uhd' } })),
     on(root, 'click', '[data-action=add-upgrade]', () => openUpgradePicker()),
     on(root, 'click', '[data-edit]', (e, b) => openWishEditor({ workId: b.dataset.edit })),
-    on(root, 'click', '[data-shop]', (e, b) => { const it = state.wishlist.get(b.dataset.shop); const w = state.works.get(it.workId); openShopSheet({ workId: w.id, title: w.title, format: it.format, editionWish: it.editionWish, seasons: it.seasons, shopUrl: it.shopUrl }); }),
+    on(root, 'click', '[data-shop]', (e, b) => { const it = state.wishlist.get(b.dataset.shop); const w = state.works.get(it.workId); openShopSheet({ workId: w.id, title: w.title, format: it.format, editionWish: it.editionWish, seasons: it.seasons, shopUrl: it.shopUrl, ean: it.ean }); }),
     on(root, 'click', '[data-up-shop]', (e, b) => { const w = state.works.get(b.dataset.upShop); openShopSheet({ workId: w.id, title: w.title, format: 'uhd' }); }),
     on(root, 'click', '[data-action=share]', () => openShareSheet(open)),
     on(root, 'click', '[data-buy]', (e, b) => {
       const item = state.wishlist.get(b.dataset.buy);
-      openEditionEditor({ workId: item.workId, preset: { format: item.format, label: item.editionWish || '', seasons: item.seasons || [] } });
+      openEditionEditor({ workId: item.workId, preset: { format: item.format, label: item.editionWish || '', seasons: item.seasons || [], ean: item.ean || '' } });
     }),
     on(root, 'click', '[data-part]', async (e, b) => {
       if (!tmdb.hasKey()) { toast('TMDB-Schlüssel erforderlich.', { tone: 'warn' }); return; }

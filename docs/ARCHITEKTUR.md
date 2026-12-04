@@ -87,6 +87,9 @@ Die Suche nutzt einen **invertierten Index** über Titel, Originaltitel, alterna
 ## KI-Beratung (`js/services/assistant.js`)
 `mediumPrompt(work, {wishFormat, seasons})` baut die Frage aus lokalen Daten. `assistantUrl()` hängt sie URL-kodiert an den Link des gewählten Dienstes (`ASSISTANTS`). Kein Netzwerkaufruf durch die App. `aiButton()` rendert einen Link mit `data-ask-ai`; der globale Handler in `app.js` bildet die Frage beim Tippen neu (Format aus dem umgebenden Formular), setzt `href` und kopiert die Frage.
 
+## Filmografie und Film-Vorschau
+`tmdb.mapFilmography` liefert pro Titel `groups` (Funktionen). `views/person.js` filtert danach; Zeilen verlinken auf `#/work/:id` (vorhanden) oder `#/title/:type/:id` (`views/title.js`, Daten nur im Speicher). Personen außerhalb der Sammlung: `#/person/p_<TMDB-ID>`, angelegt durch `enrich.loadPerson`.
+
 ## Texterkennung (`js/services/ocr.js`, `js/views/finder.js`)
 
 - **Technik:** Tesseract.js 7 mit LSTM-Kern (SIMD, relaxed SIMD oder Fallback; die Bibliothek wählt selbst) und deutschen Sprachdaten (`best_int`, 1,3 MB).
