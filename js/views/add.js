@@ -3,14 +3,16 @@ import { html, render as paint, on, raw, formData } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { topbar, openSheet, notice, toast, segmented, bindSegmented, formatBadges, hydrateImages, cover, aiButton } from '../ui/components.js';
 import { candInfo } from '../services/assistant.js';
+import { shops } from '../services/links.js';
+import { openBoxsetEditor } from './boxsets.js';
 import { state, idx, commit, findWorkByTmdb } from '../core/repo.js';
 import { ownership } from '../core/status.js';
 import { FORMATS, EDITION_TYPES, newEdition, newInventory, isSeriesType } from '../core/model.js';
-import { fold, uid, nowISO, parseNumber, isValidEan, todayISO } from '../core/util.js';
+import { fold, uid, nowISO, parseNumber, isValidEan, todayISO, debounce } from '../core/util.js';
 import { searchWorks, findByEan } from '../core/search.js';
 import * as tmdb from '../services/tmdb.js';
 import { createWorkFromTmdb, applyMatch } from '../services/enrich.js';
-import { startScanner, cameraSupported } from '../services/barcode.js';
+import { startScanner, cameraSupported, decodeImageFile } from '../services/barcode.js';
 import { openEditionEditor } from './edition-editor.js';
 import { openWorkEditor } from './work-editor.js';
 import { go } from '../app.js';
@@ -181,30 +183,62 @@ function openExistingSheet(w, preset) {
 }
 
 // ---------------------------------------------------------------- Barcode
-export function openScannerSheet(onCode) {
+/**
+ * Barcode-Bereich: 1) Foto mit der normalen iPhone-Kamera (zuverlässig, keine Kamera-Freigabe nötig),
+ * 2) optional Live-Scanner (startet erst auf Knopfdruck), 3) Nummer eintippen.
+ */
+function scanPanel() {
+  return html`<div class="scan-panel">
+    <label class="btn btn-primary btn-block scan-photo">${icon('camera', 20)}Barcode fotografieren<input class="sr-only" type="file" accept="image/*" capture="environment" data-scan-photo></label>
+    <p class="hint scan-status" aria-live="polite" style="margin-top:8px">Öffnet die iPhone-Kamera. Den Barcode nah, gerade und scharf fotografieren – er darf das Bild ruhig füllen. Erkannt wird lokal auf dem iPhone.</p>
+    <div class="scan-live" hidden><div class="scanner"><video playsinline muted></video><div class="scanner__frame"></div><div class="scanner__status">Kamera wird gestartet …</div></div></div>
+    ${cameraSupported() ? html`<button type="button" class="btn btn-ghost btn-block" style="margin-top:10px" data-action="live-scan">${icon('barcode', 18)}Stattdessen live scannen</button>` : ''}
+    <form class="field" style="margin-top:16px" data-form="ean" onsubmit="return false"><label>EAN / UPC eintippen</label><div style="display:flex;gap:8px"><input class="input" name="ean" inputmode="numeric" pattern="[0-9]*" placeholder="13-stellige Nummer" autocomplete="off"><button class="btn btn-primary" type="submit">Prüfen</button></div></form>
+  </div>`;
+}
+
+/** Verdrahtet den Barcode-Bereich. onCode(ean) bei Erfolg. Rückgabe: Aufräumfunktion (stoppt die Kamera). */
+function bindScanPanel(el, onCode) {
   let stop = null;
+  const status = el.querySelector('.scan-status');
+  const say = (t, warn = false) => { if (status) { status.textContent = t; status.classList.toggle('t-warn', warn); } };
+  const finish = code => { stop?.(); stop = null; try { navigator.vibrate?.(30); } catch { /* */ } onCode(code); };
+  const offs = [
+    on(el, 'change', '[data-scan-photo]', async e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      say('Barcode wird gelesen …');
+      try {
+        const code = await decodeImageFile(file, t => say(t));
+        if (code) { say(`Erkannt: ${code}`); finish(code); }
+        else say('Kein Barcode erkannt. Bitte noch einmal: näher heran, Barcode gerade und scharf, ohne Spiegelung – oder die Nummer unten eintippen.', true);
+      } catch (err) { say(err.message, true); }
+    }),
+    on(el, 'click', '[data-action=live-scan]', async (e, b) => {
+      b.hidden = true;
+      const box = el.querySelector('.scan-live'); box.hidden = false;
+      const st = box.querySelector('.scanner__status');
+      try { stop = await startScanner(box.querySelector('video'), finish, t => { st.textContent = t; }); }
+      catch (err) { st.textContent = err.message; }
+    }),
+    on(el, 'submit', '[data-form=ean]', e => {
+      const v = e.target.closest('form').ean.value.replace(/\D/g, '');
+      if (!isValidEan(v)) { toast('Ungültige EAN/UPC (Prüfziffer stimmt nicht).', { tone: 'warn' }); return; }
+      finish(v);
+    }),
+  ];
+  return () => { stop?.(); stop = null; offs.forEach(f => f()); };
+}
+
+export function openScannerSheet(onCode) {
+  let cleanup = null;
   const sheet = openSheet({
     title: 'Barcode scannen',
-    content: html`
-      ${cameraSupported() ? html`<div class="scanner"><video playsinline muted></video><div class="scanner__frame"></div><div class="scanner__status">Kamera wird gestartet …</div></div>` : notice({ tone: 'warn', iconName: 'alert', body: 'Die Kamera steht nur über HTTPS (z. B. GitHub Pages) zur Verfügung. Gib die EAN manuell ein.' })}
-      <form class="field" style="margin-top:16px" data-form="manual" onsubmit="return false">
-        <label>EAN / UPC manuell eingeben</label>
-        <div style="display:flex;gap:8px"><input class="input" name="ean" inputmode="numeric" pattern="[0-9]*" placeholder="13-stellige Nummer"><button class="btn btn-primary" type="submit">Prüfen</button></div>
-      </form>`,
-    onClose: () => stop?.(),
-    async onMount(el, close) {
-      const done = code => { stop?.(); close(); onCode(code); };
-      on(el, 'submit', '[data-form=manual]', e => {
-        const v = e.target.closest('form').ean.value.replace(/\D/g, '');
-        if (!isValidEan(v)) { toast('Ungültige EAN/UPC (Prüfziffer stimmt nicht).', { tone: 'warn' }); return; }
-        done(v);
-      });
-      const video = el.querySelector('video');
-      if (!video) return;
-      const status = el.querySelector('.scanner__status');
-      try {
-        stop = await startScanner(video, code => { try { navigator.vibrate?.(30); } catch { /* */ } done(code); }, s => { status.textContent = s; });
-      } catch (e) { status.textContent = e.message; }
+    content: scanPanel(),
+    onClose: () => cleanup?.(),
+    onMount(el, close) {
+      cleanup = bindScanPanel(el, code => { cleanup?.(); close(); onCode(code); });
     },
   });
   return sheet;
@@ -220,30 +254,53 @@ export function openEanResultSheet(ean) {
   }
   const wished = [...state.wishlist.values()].find(x => x.status !== 'bought' && x.ean && x.ean === String(ean).replace(/\D/g, ''));
   if (wished && state.works.get(wished.workId)) { toast('Diese Fassung steht auf deiner Wunschliste.', { check: true }); go(`/work/${wished.workId}`); return; }
+  const shopsForEan = [...shops().filter(x => x.enabled).map(x => ({ name: x.name, url: x.url.replace('{q}', encodeURIComponent(ean)) })), { name: 'Google', url: `https://www.google.com/search?q=${encodeURIComponent(ean)}` }];
+  const online = tmdb.hasKey() && navigator.onLine;
+  let seq = 0;
   openSheet({
     title: `EAN ${ean}`,
     content: html`
-      ${notice({ iconName: 'barcode', title: 'Diese EAN ist noch keinem Film zugeordnet', body: 'Eine EAN identifiziert ein Produkt, nicht automatisch einen Film. Ordne sie bewusst zu – CINEVAULT rät keine Zuordnung.' })}
-      <div class="group-title t-label">Mit vorhandenem Film verknüpfen</div>
-      <input class="input" data-role="q" placeholder="Titel in deiner Sammlung suchen" autocomplete="off">
-      <div class="rows" data-role="hits" style="margin-top:6px"></div>
-      <div class="group-title t-label">Neuer Film</div>
+      ${notice({ iconName: 'barcode', title: 'Diese Nummer ist noch nicht in deiner Sammlung', body: 'Kostenlose Produktdatenbanken kennen deutsche Film-EANs kaum, und medimops oder Amazon bieten keine freie Schnittstelle. Schau deshalb kurz beim Shop nach, was es ist – und wähle es dann hier aus. Danach erkennt CINEVAULT die Nummer bei jedem Scan.' })}
+      <div class="group-title t-label">1 · Was ist das?</div>
+      <div class="pills ean-shops">${shopsForEan.map(x => html`<a class="btn btn-sm" href="${x.url}" target="_blank" rel="noopener">${icon('external', 15)}${x.name}</a>`)}${aiButton({ ean }, { label: 'KI fragen' })}</div>
+      <div class="group-title t-label">2 · Titel auswählen</div>
+      <input class="input" data-role="q" type="search" placeholder="${online ? 'Titel eingeben, z. B. X-Men' : 'Titel in deiner Sammlung suchen'}" autocomplete="off" enterkeyhint="search">
+      <div data-role="hits" style="margin-top:6px"></div>
+      <div data-role="online"></div>
+      <div class="group-title t-label">Oder</div>
       <div class="btn-row" style="flex-direction:column">
-        ${aiButton({ ean }, { size: 'md', label: 'KI fragen: Welche Fassung ist das – lohnt sie sich?' })}
-        <button class="btn" data-action="online">${icon('globe', 18)}${target === 'wish' ? 'Titel suchen und mit EAN vormerken' : 'Online suchen und mit EAN anlegen'}</button>
+        <button class="btn" data-action="boxset">${icon('box', 18)}Boxset / Trilogie mit dieser EAN anlegen</button>
         <button class="btn" data-action="manual">${icon('edit', 18)}Manuell anlegen</button>
-        <a class="btn btn-ghost" href="https://www.google.com/search?q=${encodeURIComponent(ean)}+blu-ray" target="_blank" rel="noopener">${icon('external', 18)}Produkt im Web nachschlagen</a>
       </div>
-      <p class="hint" style="margin-top:12px">Die Websuche öffnet sich im Browser; CINEVAULT überträgt dabei nur die EAN an die Suchmaschine.</p>`,
+      <p class="hint" style="margin-top:12px">Shop- und Websuche öffnen sich im Browser; übertragen wird dabei nur die Nummer.</p>`,
     onMount(el, close) {
       const hitsEl = el.querySelector('[data-role=hits]');
+      const onlineEl = el.querySelector('[data-role=online]');
+      const row = (attrs, c, sub, end) => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" ${raw(attrs)}><div class="cover">${c.posterPath ? raw(`<img src="${tmdb.img(c.posterPath, 'w92')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div><div class="row__main"><div class="row__title">${c.title || c.name}</div><div class="row__sub">${sub}</div></div><div class="row__end">${icon(end, 18)}</div></button>`;
+      const searchOnline = debounce(async q => {
+        const my = ++seq;
+        if (!online || q.trim().length < 2) { onlineEl.innerHTML = ''; return; }
+        paint(onlineEl, html`<div class="loading" style="padding:10px 0"><span class="spinner"></span>Suche bei TMDB …</div>`);
+        try {
+          const [cols, titles] = await Promise.all([tmdb.searchCollections(q).catch(() => []), tmdb.searchMulti(q)]);
+          if (my !== seq) return;
+          const fresh = titles.filter(c => !findWorkByTmdb(c.tmdbType, c.tmdbId)).slice(0, 8);
+          paint(onlineEl, (cols.length || fresh.length) ? html`<div class="group-title t-label">Bei TMDB</div><div class="rows">
+            ${cols.slice(0, 3).map(c => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" data-ean-col="${c.id}" data-name="${c.name}"><div class="cover">${c.posterPath ? raw(`<img src="${tmdb.img(c.posterPath, 'w92')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div><div class="row__main"><div class="row__title">${c.name}</div><div class="row__sub">Filmreihe → als Boxset mit dieser EAN anlegen</div></div><div class="row__end">${icon('box', 18)}</div></button>`)}
+            ${fresh.map(c => row(`data-ean-tmdb="${c.tmdbType}:${c.tmdbId}"`, c, [c.year, c.tmdbType === 'tv' ? 'Serie' : 'Film', 'neu anlegen'].filter(Boolean).join(' · '), 'plus'))}</div>`
+            : html`<p class="t-muted t-small" style="padding:8px 0">Bei TMDB nichts gefunden.</p>`);
+        } catch (err) { if (my === seq) paint(onlineEl, html`<p class="t-muted t-small" style="padding:8px 0">TMDB: ${err.message}</p>`); }
+      }, 350);
       on(el, 'input', '[data-role=q]', e => {
         const res = searchWorks(e.target.value, { limit: 8 }).filter(r => !r.partial);
-        paint(hitsEl, res.map(r => html`<button class="row row--compact" style="width:100%;text-align:left" data-link="${r.work.id}">${cover(r.work)}<div class="row__main"><div class="row__title">${r.work.title}</div><div class="row__sub">${r.work.year || ''} ${formatBadges(ownership(r.work.id).formats)}</div></div><div class="row__end">${icon('link', 18)}</div></button>`));
+        paint(hitsEl, res.length ? html`<div class="group-title t-label">In deiner Sammlung · EAN zuordnen</div><div class="rows">${res.map(r => html`<button class="row row--compact" style="width:100%;text-align:left" data-link="${r.work.id}">${cover(r.work)}<div class="row__main"><div class="row__title">${r.work.title}</div><div class="row__sub">${r.work.year || ''} ${formatBadges(ownership(r.work.id).formats)}</div></div><div class="row__end">${icon('link', 18)}</div></button>`)}</div>` : '');
         hydrateImages(hitsEl);
+        searchOnline(e.target.value);
       });
       on(el, 'click', '[data-link]', (e, b) => { close(); linkEanToWork(b.dataset.link, ean); });
-      on(el, 'click', '[data-action=online]', () => { pendingEan = ean; mode = 'online'; close(); go(`/add?mode=online${target === 'wish' ? '&target=wish' : ''}`); });
+      on(el, 'click', '[data-ean-tmdb]', (e, b) => { const [t, id] = b.dataset.eanTmdb.split(':'); pendingEan = ean; close(); openTmdbAddSheet(t, +id, { preset: { target, ean } }); });
+      on(el, 'click', '[data-ean-col]', (e, b) => { close(); openBoxsetEditor({ ean, title: b.dataset.name, collectionId: +b.dataset.eanCol, format: 'bluray' }); });
+      on(el, 'click', '[data-action=boxset]', () => { close(); openBoxsetEditor({ ean }); });
       on(el, 'click', '[data-action=manual]', () => { close(); openWorkEditor({ preset: { ean } }); });
     },
   });
@@ -272,6 +329,8 @@ function linkEanToWork(workId, ean) {
 
 // ---------------------------------------------------------------- Seite
 async function runOnline(root, q) {
+  const digits = String(q).replace(/[\s-]/g, '');
+  if (/^\d{8,14}$/.test(digits) && isValidEan(digits)) { onlineState = { q: '', results: [], loading: false, error: null }; drawOnline(root); openEanResultSheet(digits); return; } // Barcode-Nummer eingetippt
   onlineState = { q, results: [], loading: true, error: null };
   drawOnline(root);
   try { onlineState.results = await tmdb.searchMulti(q); }
@@ -326,16 +385,9 @@ export function render(root, params, query) {
         <p class="hint" style="margin-top:8px">Die IMDb-ID (tt…) wird aus dem Link gelesen und über TMDB nachgeschlagen.</p>
         <div id="online-results" style="margin-top:14px"></div>`);
     } else if (mode === 'scan') {
-      paint(box, html`
-        ${cameraSupported() ? html`<div class="scanner"><video playsinline muted></video><div class="scanner__frame"></div><div class="scanner__status">Kamera wird gestartet …</div></div>` : notice({ tone: 'warn', iconName: 'alert', body: 'Die Kamera steht nur über HTTPS zur Verfügung (z. B. nach Veröffentlichung über GitHub Pages).' })}
-        <form class="field" style="margin-top:16px" data-form="ean" onsubmit="return false"><label>EAN / UPC manuell eingeben</label><div style="display:flex;gap:8px"><input class="input" name="ean" inputmode="numeric" placeholder="13-stellige Nummer"><button class="btn btn-primary">Prüfen</button></div></form>
-        <p class="hint" style="margin-top:10px">Auf dem iPhone erfolgt die Erkennung lokal über eine mitgelieferte, kostenlose Bibliothek (ZXing). Es werden keine Bilder übertragen.</p>`);
-      const video = box.querySelector('video');
-      if (video) {
-        const status = box.querySelector('.scanner__status');
-        startScanner(video, code => { stopScan?.(); handleEan(code); }, s => { status.textContent = s; })
-          .then(s => { stopScan = s; }).catch(e => { status.textContent = e.message; });
-      }
+      paint(box, html`${scanPanel()}
+        <p class="hint" style="margin-top:10px">Die Erkennung läuft lokal über eine mitgelieferte, kostenlose Bibliothek (ZXing). Es werden keine Bilder übertragen.</p>`);
+      stopScan = bindScanPanel(box, code => handleEan(code));
     } else {
       paint(box, html`<p class="t-muted" style="margin-bottom:16px">Lege einen Film oder eine Serie vollständig ohne Internet an. Alle Angaben außer dem Titel sind optional.</p>
         <button class="btn btn-primary btn-block" data-action="manual-form">${icon('edit', 19)}Formular öffnen</button>`);
@@ -371,11 +423,6 @@ export function render(root, params, query) {
         if (onlineState.results.length === 1) { onlineState.loading = false; drawOnline(root); openTmdbAddSheet(onlineState.results[0].tmdbType, onlineState.results[0].tmdbId); return; }
       } catch (err) { onlineState.error = err.message; }
       onlineState.loading = false; drawOnline(root);
-    }),
-    on(root, 'submit', '[data-form=ean]', e => {
-      const v = e.target.closest('form').ean.value.replace(/\D/g, '');
-      if (!isValidEan(v)) { toast('Ungültige EAN/UPC.', { tone: 'warn' }); return; }
-      handleEan(v);
     }),
     on(root, 'click', '[data-tmdb]', (e, b) => { const [t, id] = b.dataset.tmdb.split(':'); openTmdbAddSheet(t, +id, { preset: { target } }); }),
     on(root, 'click', '[data-action=manual-form]', () => openWorkEditor({ preset: { target, ean: pendingEan || '' } })),

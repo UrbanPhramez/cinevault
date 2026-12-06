@@ -2,11 +2,13 @@
 import { html, render as paint, on, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { topbar, workItem, empty, openSheet, segmented, bindSegmented, hydrateImages, toast, pageHead } from '../ui/components.js';
-import { searchWorks } from '../core/search.js';
+import { searchWorks, findByEan } from '../core/search.js';
+import { state } from '../core/repo.js';
+import { openEanResultSheet } from './add.js';
 import { pref, setPref } from '../core/prefs.js';
 import { SORTS, emptyFilters, activeFilterCount, baseWorks, applyFilters, sortWorks, filterOptions } from '../core/query.js';
 import { FORMATS, WORK_TYPES } from '../core/model.js';
-import { fmtNumber, countryName, debounce } from '../core/util.js';
+import { fmtNumber, countryName, debounce, isValidEan } from '../core/util.js';
 import { exportCsv, exportTxt } from '../services/backup.js';
 import { renderRoute } from '../app.js';
 import { openFindToEdit } from './finder.js';
@@ -61,11 +63,32 @@ function removeFilter(key) {
   else filters[list] = ['actor', 'director', 'composer'].includes(list) ? null : '';
 }
 
+/**
+ * Bei einer Suche: Reihenfolge nach Relevanz (bester Treffer zuerst, z. B. Titel beginnt mit der Eingabe).
+ * Schwache Nebentreffer (Tippfehler-Toleranz, ähnliche Namen) fallen weg, sobald es klare Treffer gibt.
+ */
 export function currentSelection() {
   let list = applyFilters(baseWorks(filters), filters);
-  if (collQuery.trim()) { const hit = new Set(searchWorks(collQuery, { limit: 5000 }).filter(r => !r.partial).map(r => r.work.id)); list = list.filter(w => hit.has(w.id)); }
-  return sortWorks(list, pref('sortBy'), pref('sortDir'));
+  if (!collQuery.trim()) return sortWorks(list, pref('sortBy'), pref('sortDir'));
+  const ean = eanQuery();
+  if (ean) { const ids = worksForEan(ean); return list.filter(w => ids.has(w.id)); }
+  const allowed = new Set(list.map(w => w.id));
+  const res = searchWorks(collQuery, { limit: 5000 }).filter(r => !r.partial && allowed.has(r.work.id));
+  const top = res[0]?.score || 0;
+  return res.filter(r => r.score >= top * 0.55).map(r => r.work);
 }
+/** Eingetippte Barcode-Nummer (8–14 Ziffern, gültige Prüfziffer)? */
+const eanQuery = () => { const d = collQuery.replace(/[\s-]/g, ''); return /^\d{8,14}$/.test(d) && isValidEan(d) ? d : null; };
+function worksForEan(ean) {
+  const ids = new Set();
+  for (const h of findByEan(ean)) {
+    if (h.workId) ids.add(h.workId);
+    if (h.boxSetId) for (const e of state.editions.values()) if (e.boxSetId === h.boxSetId) ids.add(e.workId);
+  }
+  return ids;
+}
+const eanEmpty = ean => `<div class="panel" style="margin:20px 0;text-align:center"><p style="margin-bottom:12px">Die Barcode-Nummer <strong>${ean}</strong> ist noch keinem Titel deiner Sammlung zugeordnet.</p><button class="btn btn-primary" data-action="ean-find">Produkt finden und zuordnen</button></div>`;
+const sortLabel = () => (collQuery.trim() ? 'Relevanz' : `${SORTS[pref('sortBy')]} ${pref('sortDir') === 'asc' ? '↑' : '↓'}`);
 
 export function render(root, params, query) {
   applyQuery(query);
@@ -80,7 +103,7 @@ export function render(root, params, query) {
   paint(root, html`
     ${topbar({ title: 'Sammlung' })}
     ${pageHead({ eyebrow: 'Dein Archiv', title: 'Sammlung', plus: true, end: html`<button class="round-btn" data-action="find-edit" aria-label="Erfassten Film per Foto oder Barcode bearbeiten">${icon('camera', 18)}</button><button class="round-btn" data-action="export" aria-label="Auswahl exportieren">${icon('share', 18)}</button>` })}
-    <label class="input-search">${icon('search', 18)}<input type="search" id="coll-q" placeholder="Titel, Person, Jahr …" value="${collQuery}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="icon-btn" style="width:32px;height:32px" data-action="clear-q" aria-label="Eingabe löschen" ${raw(collQuery ? '' : 'hidden')}>${icon('close', 16)}</button></label>
+    <label class="input-search">${icon('search', 18)}<input type="search" id="coll-q" placeholder="Titel, Person, Jahr, EAN …" value="${collQuery}" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><button type="button" class="icon-btn" style="width:32px;height:32px" data-action="clear-q" aria-label="Eingabe löschen" ${raw(collQuery ? '' : 'hidden')}>${icon('close', 16)}</button></label>
     <div class="filterbar" style="margin-top:14px">
       <div class="chips-scroll">
         <button class="chip${!n && !collQuery ? ' on' : ''}" data-action="reset">Alle ${fmtNumber(baseWorks(emptyFilters()).length)}</button>
@@ -95,11 +118,11 @@ export function render(root, params, query) {
     <div class="toolbar">
       <span class="count-line" id="coll-count">${moviesLabel}</span>
       <div style="display:flex;align-items:center;gap:6px">
-        <button class="link" data-action="sort" style="color:var(--text-2);font-weight:400;font-size:13px">${SORTS[pref('sortBy')]} ${pref('sortDir') === 'asc' ? '↑' : '↓'}</button>
+        <button class="link" data-action="sort" id="coll-sort" style="color:var(--text-2);font-weight:400;font-size:13px">${sortLabel()}</button>
         <div style="width:120px">${segmented('view', [{ value: 'grid', icon: 'grid', aria: 'Cover-Raster' }, { value: 'compact', icon: 'list', aria: 'Kompakte Liste' }, { value: 'detailed', icon: 'rows', aria: 'Detaillierte Liste' }], view)}</div>
       </div>
     </div>
-    <div id="coll-list">${list.length ? html`<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${list.slice(0, shown).map(item)}</div><div class="more-sentinel"></div>`
+    <div id="coll-list">${!list.length && eanQuery() ? raw(eanEmpty(eanQuery())) : list.length ? html`<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${list.slice(0, shown).map(item)}</div><div class="more-sentinel"></div>`
       : empty({ iconName: 'filter', title: n || collQuery ? 'Keine Treffer' : 'Noch keine Filme', text: n || collQuery ? 'Für diese Auswahl gibt es keine Titel in deiner Sammlung.' : 'Füge deinen ersten Film hinzu.', action: n || collQuery ? html`<button class="btn" data-action="reset">Alles anzeigen</button>` : html`<button class="btn btn-primary" data-add-menu="">${icon('plus', 18)}Hinzufügen</button>` })}</div>
   `);
 
@@ -139,10 +162,13 @@ export function render(root, params, query) {
       collQuery = e.target.value;
       const l = currentSelection();
       const box = root.querySelector('#coll-list');
-      box.innerHTML = l.length ? `<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${l.slice(0, 150).map(w => item(w).toString()).join('')}</div>` : '<p class="t-muted" style="padding:30px 0;text-align:center">Keine Treffer in deiner Sammlung.</p>';
+      box.innerHTML = l.length ? `<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${l.slice(0, 150).map(w => item(w).toString()).join('')}</div>` : eanQuery() ? eanEmpty(eanQuery()) : '<p class="t-muted" style="padding:30px 0;text-align:center">Keine Treffer in deiner Sammlung.</p>';
       root.querySelector('#coll-count').textContent = `${fmtNumber(l.length)} Titel`;
-    }, 120)),
+      root.querySelector('#coll-sort').textContent = sortLabel();
+      root.querySelector('[data-action=reset]')?.classList.toggle('on', !activeFilterCount(filters) && !collQuery.trim());
+    }, 90)),
     on(root, 'click', '[data-action=filter]', () => openFilterSheet(rerender)),
+    on(root, 'click', '[data-action=ean-find]', () => { const e = eanQuery(); if (e) openEanResultSheet(e); }),
     on(root, 'click', '[data-action=sort]', () => openSortSheet(rerender)),
     on(root, 'click', '[data-action=export]', () => openExportSheet(list)),
   ];

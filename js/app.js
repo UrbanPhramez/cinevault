@@ -1,5 +1,6 @@
 // CINEVAULT – Einstieg: Laden, Erststart-Import, Router, globale Ereignisse
 import * as repo from './core/repo.js';
+import { ownership } from './core/status.js';
 import { pref } from './core/prefs.js';
 import { APP_VERSION, nowISO } from './core/util.js';
 import { parseTxt, planImport, buildImportOps } from './services/importer.js';
@@ -232,6 +233,28 @@ function shell() {
   on(document, 'click', '[data-action=back]', () => back(current.tab === 'more' ? '/more' : '/'));
 }
 
+/**
+ * Einmalig (Wunsch vom 06.12.2026): Alle Titel, die zu diesem Zeitpunkt im Bestand sind, gelten als gesehen
+ * und erhalten 8/10 – nur dort, wo noch keine eigene Bewertung existiert. Später hinzugefügte Titel bleiben unberührt.
+ */
+async function seedRatingsOnce() {
+  if (repo.settings.seedOwned8Done) return;
+  const ops = [];
+  const t = new Date().toISOString();
+  let n = 0;
+  for (const w of repo.state.works.values()) {
+    if (!ownership(w.id).owned) continue;
+    n++;
+    if (repo.personalRating(w.id) == null) ops.push({ store: 'ratings', put: { id: `${w.id}|personal`, workId: w.id, source: 'personal', value: 8, votes: null, updatedAt: t, seeded: true } });
+    if (!w.personal?.watched) ops.push({ store: 'works', put: { ...w, personal: { ...(w.personal || {}), watched: true }, updatedAt: t } });
+  }
+  try {
+    if (ops.length) await repo.commit(ops, { reason: 'seed' });
+    await repo.setSetting('seedOwned8Done', t, { silent: true });
+    if (ops.length) setTimeout(() => toast(`${n} Titel deiner Sammlung: als gesehen markiert und mit 8/10 bewertet (eigene Bewertungen blieben erhalten).`, { duration: 7000 }), 1200);
+  } catch { /* beim nächsten Start erneut */ }
+}
+
 async function boot() {
   const splash = document.getElementById('splash');
   try {
@@ -245,6 +268,7 @@ async function boot() {
     if (summary) {
       try { await navigator.storage?.persist?.(); } catch { /* optional */ }
     }
+    if (!sharedMode) await seedRatingsOnce();
     window.addEventListener('hashchange', () => {
       if (document.body.classList.contains('shared-mode') && !location.hash.startsWith('#/shared')) { location.reload(); return; }
       renderRoute();

@@ -106,7 +106,7 @@ function expandToken(q, alt, sorted, vocabMap) {
     if (sorted[i] !== q) set(sorted[i], q.length >= 3 ? 0.8 : 0.6);
   }
   // Fehlertoleranz (ab 4 Zeichen)
-  if (q.length >= 4) {
+  if (q.length >= 4 && !/^\d+$/.test(q)) { // Zahlen (Jahre) nie unscharf
     const max = q.length >= 8 ? 2 : 1;
     for (const tok of sorted) {
       if (out.has(tok)) continue;

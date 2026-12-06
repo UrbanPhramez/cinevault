@@ -21,7 +21,20 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.3.0, 04.12.2026)
+## Projektstand (Version 1.4.0, 06.12.2026)
+
+### Neu in 1.4.0
+- **EAN-Suche:** Keine kostenlose, browserfähige Produktdatenbank kennt deutsche Film-EANs (getestet: UPCitemdb liefert für 4010232060723 nichts; OpenGTINDB braucht eine Kennung; medimops/Amazon haben keine freie API, CORS verhindert direkte Abfragen, Amazon PA-API braucht Partnerkonto + geheime Schlüssel). Entscheidung: kein Drittanbieter-CORS-Proxy (Datenschutz, Nutzungsbedingungen, Ausfallrisiko). Stattdessen `openEanResultSheet`: Shop-Links mit der EAN (Vorlagen aus `shops()`), KI-Knopf, Titelsuche lokal + TMDB (`searchMulti` + `searchCollections`), Zuordnung zu vorhandenem Film, neuem TMDB-Titel (`openTmdbAddSheet` mit EAN) oder Boxset (`openBoxsetEditor({ ean, title, collectionId })`).
+- `collection.js`: `eanQuery()`/`worksForEan()` – EAN im Suchfeld filtert auf zugehörige Titel (inkl. Boxset-Inhalt), sonst Hinweis mit „Produkt finden“. `runOnline` leitet EANs an das Sheet weiter.
+- `boxsets.js`: TMDB-Suche im Editor (Filme, Serien, Filmreihen mit Teile-Auswahl); TMDB-Einträge werden erst beim Sichern per `createWorkFromTmdb` angelegt. `tmdb.searchCollections`, `tmdb.collectionParts`.
+- `app.js`: `seedRatingsOnce()` – einmalig (Einstellung `seedOwned8Done`) alle Titel im Bestand → `personal.watched = true`, Bewertung 8 nur ohne eigene Bewertung (`ratings` mit `seeded: true`).
+
+
+### Neu in 1.3.1
+- **Barcode:** `decodeImageFile(file)` in `barcode.js` liest EANs aus einem Foto (`<input type=file accept=image/* capture=environment>`). Versuche: ganzes Bild, Mitte, waagerechte und senkrechte Streifen (ZXing übersieht Codes im unteren Bilddrittel; getestet), zwei Binarisierer, Zeitlimit 12 s. Gemeinsames `scanPanel()`/`bindScanPanel()` in `add.js` für den Barcode-Reiter und `openScannerSheet` (Film bearbeiten, Suche).
+- Grund: In Home-Screen-Web-Apps stoppt iOS die Kamera und fragt erneut nach der Erlaubnis, sobald sich der Hash ändert (WebKit-Bug 215884); außerdem fokussieren neuere iPhone-Pro-Kameras über getUserMedia erst ab ~15 cm. Das Foto über die System-Kamera umgeht beides. Live-Scan nur noch auf Knopfdruck, mit Zoom 2×, wo unterstützt.
+- **Sammlungssuche:** `currentSelection()` sortiert bei Suchtext nach Relevanz (`searchWorks`-Reihenfolge) und verwirft Treffer unter 55 % des besten Werts. `expandToken` ohne Fehlertoleranz für reine Zahlen.
+
 
 ### Neu in 1.3.0
 - **„KI fragen“ / „ChatGPT fragen“** (`js/services/assistant.js`, `aiButton` in `components.js`, globaler Klick-Handler `[data-ask-ai]` in `app.js`). Baut eine deutsche Frage (Titel, Jahr, Originaltitel, Regie, Staffeln, vorhandene Formate, gewünschtes Format) und öffnet `https://chatgpt.com/?q=…&hints=search` (bzw. `claude.ai/new?q=`, `perplexity.ai/search?q=`; Auswahl in den Einstellungen, `settings.assistant`). Die Frage wird zusätzlich kopiert, weil der `q`-Parameter inoffiziell ist und ChatGPT die Frage teils nur vorbefüllt statt sendet.

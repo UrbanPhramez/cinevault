@@ -186,3 +186,31 @@ Wichtig: Die Antwort stammt von der KI und kann falsch sein. Prüfe die genannte
 - Die Liste zeigt alle Titel, die bei TMDB für diese Funktion erfasst sind. Auftritte „als er selbst“ in Dokus zählen nicht als Rolle.
 - Jeder Titel ist antippbar. Filme aus deiner Sammlung öffnen deine Filmseite. Andere Filme öffnen eine Filmseite mit Handlung, Stab, Besetzung, Trailer, Wikipedia, KI-Knopf und **Auf die Wunschliste**. Deren Namen führen wieder zu Personen – so klickst du dich von Spielberg zu „E.T.“ und von dort zu John Williams.
 - Dafür ist Internet und der TMDB-Schlüssel nötig. Gespeichert wird ein fremder Film erst, wenn du ihn hinzufügst.
+
+## 9. Neu in Version 1.3.1
+
+### Barcode: fotografieren statt live scannen
+- **+ → Barcode → Barcode fotografieren** öffnet die normale iPhone-Kamera. Den Barcode nah, gerade und scharf fotografieren und auf „Foto verwenden“ tippen. CINEVAULT liest die Nummer aus dem Foto, lokal auf dem iPhone.
+- Dafür fragt die App nicht nach der Kamera-Erlaubnis, weil die iPhone-Kamera selbst das Foto macht.
+- **Stattdessen live scannen** gibt es weiterhin. Dort fragt iOS bei Apps auf dem Home-Bildschirm leider nach jedem Seitenwechsel erneut nach der Erlaubnis; das ist ein bekannter Fehler von iOS, den CINEVAULT nicht abstellen kann.
+- Wird nichts erkannt: näher heran, ohne Spiegelung der Folie, oder die 13-stellige Nummer unter dem Barcode eintippen.
+
+**Warum ein Scan „keinen Film“ findet:** Deine Filme kamen aus der Textliste und haben noch keine EAN. Beim ersten Scan einer Hülle erscheint deshalb „Diese EAN ist noch keinem Film zugeordnet“. Tippe dort unter **Mit vorhandenem Film verknüpfen** den Titel und wähle den Film. Ab dann erkennt CINEVAULT diese Hülle bei jedem Scan sofort.
+
+### Suche in der Sammlung
+Beim Tippen steht der passendste Titel jetzt oben (z. B. „Gl“ → Gladiator). Unscharfe Nebentreffer werden ausgeblendet, sobald es klare Treffer gibt. Während einer Suche steht in der Leiste „Relevanz“; ohne Suchtext gilt wieder deine Sortierung.
+
+## 10. Neu in Version 1.4
+
+### Barcode-Nummer suchen und zuordnen
+- Du kannst die 13-stellige Nummer in **jede Suche** eintippen: Sammlung, Suche oder **+ → Online**. Kennt CINEVAULT die Nummer, öffnet sich der Titel bzw. das Boxset.
+- Ist sie unbekannt, erscheint **„Produkt finden“**:
+  1. **Was ist das?** – medimops, Amazon, MediaMarkt, Saturn oder Google öffnen sich direkt mit der Nummer. Dort siehst du den Titel (z. B. „X-Men Trilogie“). Oder frag die KI.
+  2. **Titel auswählen** – tipp den Titel ein. Du siehst Treffer aus deiner Sammlung (EAN zuordnen) und von TMDB, auch **Filmreihen**.
+- **Trilogien und Boxen:** Wähle die Filmreihe (z. B. „X-Men Filmreihe“), kreuze die Teile an, die in der Box sind, gib dem Boxset einen Namen und sichere. Filme, die du schon einzeln im selben Format hast, wandern ins Boxset – nichts wird doppelt gezählt.
+- Ab dann findet jeder Scan dieser Nummer das Boxset sofort.
+
+Warum CINEVAULT die Nummer nicht selbst bei medimops oder Amazon nachschlägt: Beide bieten dafür keine freie Schnittstelle, und kostenlose Produktdatenbanken kennen deutsche Film-Barcodes kaum. Ein eigener Server wäre nötig – das widerspricht „keine Kosten“.
+
+### Bewertung und „gesehen“
+Beim Update auf 1.4 wurden alle Titel, die in deiner Sammlung sind, einmalig als **gesehen** markiert und mit **8/10** bewertet. Bewertungen, die du schon selbst vergeben hattest, blieben erhalten. Neue Titel bekommen das nicht automatisch.

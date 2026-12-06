@@ -16,6 +16,13 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.4**:
+  - **Barcode-Nummern in jeder Suche:** Sammlung, Suche und „+ → Online“ erkennen eine eingetippte EAN. Bekannte Nummern öffnen den Titel; unbekannte öffnen „Produkt finden“: medimops, Amazon, MediaMarkt, Saturn, Google und KI direkt mit der Nummer, darunter eine Titelsuche (Sammlung + TMDB inkl. Filmreihen).
+  - **Boxsets aus TMDB-Filmreihen:** z. B. „X-Men Filmreihe“ → Teile ankreuzen → Boxset mit EAN. Vorhandene Einzel-Editionen im selben Format werden übernommen.
+  - **Einmalig:** Alle Titel, die beim Update im Bestand sind, wurden als gesehen markiert und mit 8/10 bewertet (eigene Bewertungen bleiben).
+- **Neu in 1.3.1**:
+  - **Barcode per Foto:** „Barcode fotografieren“ öffnet die normale iPhone-Kamera (Autofokus, Makro, volle Auflösung). Das Foto wird lokal ausgewertet, auch in Streifen, damit ein Barcode am Bildrand gefunden wird. Dafür ist keine Kamera-Freigabe nötig. Der Live-Scanner startet nur noch auf Knopfdruck.
+  - **Suche in der Sammlung nach Relevanz:** Der beste Treffer steht oben; schwache Nebentreffer (Tippfehler-Toleranz, ähnliche Namen) fallen weg, Jahreszahlen werden exakt gesucht.
 - **Neu in 1.3**:
   - Knopf **„ChatGPT fragen“** bei Wünschen, im Wunsch-Editor und auf jeder Filmseite: öffnet ChatGPT (wahlweise Claude oder Perplexity) mit einer fertigen Frage, welche Fassungen es in Deutschland gibt (DVD, Blu-ray, 4K UHD), wie gut die 4K-Fassung ist und ob sich 4K oder Blu-ray lohnt. Die Frage wird zusätzlich in die Zwischenablage kopiert. Keine API, keine Kosten.
   - Der KI-Knopf erscheint auch direkt bei den Suchtreffern unter **Wünsche → Titel suchen** und beim **Barcode** („Welche Fassung ist das?“). Die KI soll auch die EAN der empfohlenen Fassung nennen – nur belegte Nummern. Wünsche haben ein EAN-Feld; ein Scan im Laden erkennt den Wunsch, beim Kauf wird die EAN übernommen.

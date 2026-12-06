@@ -10,6 +10,9 @@ import { compareText, uid, nowISO, parseNumber, fmtMoney, fmtDate, isValidEan, f
 import { formatChoice, editionTypeChoice, bindChipInputs } from './add.js';
 import { saveUserImage } from '../services/images.js';
 import * as db from '../core/db.js';
+import * as tmdb from '../services/tmdb.js';
+import { createWorkFromTmdb } from '../services/enrich.js';
+import { debounce } from '../core/util.js';
 import { go } from '../app.js';
 
 function contentsOf(boxId) {
@@ -61,9 +64,14 @@ function detailView(root, id) {
   return [on(root, 'click', '[data-action=edit]', () => editSheet(b))];
 }
 
-function editSheet(b) {
+/** Neues Boxset von außen, z. B. nach einem unbekannten Barcode (EAN wird vorbelegt). */
+export function openBoxsetEditor(preset = {}) { editSheet(null, preset); }
+
+function editSheet(b, preset = {}) {
   const isNew = !b;
-  const box = b ? { ...b } : { id: uid('b'), title: '', format: 'uhd', label: '', types: [], ean: '', coverImageId: null, notes: '', createdAt: nowISO() };
+  const box = b ? { ...b } : { id: uid('b'), title: preset.title || '', format: preset.format || 'bluray', label: '', types: [], ean: preset.ean || '', coverImageId: null, notes: '', createdAt: nowISO() };
+  const online = tmdb.hasKey() && navigator.onLine;
+  let onlineSeq = 0;
   const inv = (b && idx.inventoryByBoxSet.get(b.id)) ? { ...idx.inventoryByBoxSet.get(b.id) } : newInventory({ boxSetId: box.id, editionId: null });
   // Inhalte: [{workId, seasons, editionId|null, fresh}]
   let items = b ? contentsOf(b.id).map(({ e }) => ({ workId: e.workId, seasons: e.seasons || [], editionId: e.id, fresh: !!e.createdForBox })) : [];
@@ -71,12 +79,12 @@ function editSheet(b) {
   const draw = el => {
     const fmt = el.querySelector('input[name=format]:checked')?.value || box.format;
     paint(el.querySelector('[data-role=items]'), items.length ? html`<div class="rows">${items.map((it, i) => {
-      const w = state.works.get(it.workId);
+      const w = it.workId ? state.works.get(it.workId) : { id: '', title: it.tmdb.title, year: it.tmdb.year, posterPath: it.tmdb.posterPath, type: it.tmdb.tmdbType === 'tv' ? 'series' : 'movie' };
       const existing = it.editionId && !it.fresh;
-      return html`<div class="row row--compact">${cover(w)}<div class="row__main"><div class="row__title">${w.title}</div><div class="row__sub">${w.year || ''}${existing ? ' · vorhandene Edition übernommen' : ` · neue ${FORMATS[fmt].label}-Edition`}</div>
+      return html`<div class="row row--compact">${cover(w)}<div class="row__main"><div class="row__title">${w.title}</div><div class="row__sub">${w.year || ''}${existing ? ' · vorhandene Edition übernommen' : ` · neue ${FORMATS[fmt].label}-Edition`}${it.tmdb ? ' · von TMDB' : ''}</div>
         ${isSeriesType(w.type) ? html`<input class="input" style="min-height:34px;padding:6px 10px;font-size:14px;margin-top:6px" data-seasons="${i}" placeholder="Staffeln, z. B. 1–5" value="${(it.seasons || []).join(', ')}">` : ''}</div>
         <div class="row__end"><button type="button" class="icon-btn" data-rm="${i}" aria-label="Entfernen">${icon('close', 18)}</button></div></div>`;
-    })}</div>` : html`<p class="t-muted t-small">Noch keine Titel. Suche unten nach Filmen aus deiner Sammlung.</p>`);
+    })}</div>` : html`<p class="t-muted t-small">Noch keine Titel. Suche unten nach Filmen – aus deiner Sammlung${online ? ' oder bei TMDB (auch ganze Filmreihen wie „X-Men“)' : ''}.</p>`);
     hydrateImages(el);
   };
   openSheet({
@@ -88,7 +96,7 @@ function editSheet(b) {
       <div class="group-title t-label">Edition</div>${editionTypeChoice(box.types || [])}
       <div class="field" style="margin-top:12px"><label>Editionsbezeichnung</label><input class="input" name="label" value="${box.label || ''}"></div>
       <div class="group-title t-label">Inhalt</div><div data-role="items"></div>
-      <input class="input" style="margin-top:10px" data-role="q" placeholder="Film oder Serie aus der Sammlung hinzufügen" autocomplete="off"><div class="rows" data-role="hits"></div>
+      <input class="input" style="margin-top:10px" data-role="q" placeholder="${online ? 'Film, Serie oder Filmreihe suchen' : 'Film oder Serie aus der Sammlung hinzufügen'}" autocomplete="off"><div class="rows" data-role="hits"></div><div data-role="online-hits"></div>
       <p class="hint" style="margin-top:6px">Besitzt du einen Titel bereits als einzelne Edition im selben Format, wird diese ins Boxset übernommen – so entsteht keine Doppelzählung.</p>
       <div class="group-title t-label">Kauf & Produkt</div>
       <div class="field-row"><div class="field"><label>EAN</label><input class="input" name="ean" inputmode="numeric" value="${box.ean || ''}"></div><div class="field"><label>Kaufpreis (€)</label><input class="input" name="price" inputmode="decimal" value="${inv.price != null ? String(inv.price).replace('.', ',') : ''}"></div></div>
@@ -106,11 +114,62 @@ function editSheet(b) {
       on(el, 'change', 'input[name=photo]', e => { photo = e.target.files[0] || null; if (photo) toast('Foto wird beim Sichern gespeichert.'); });
       on(el, 'input', '[data-seasons]', (e, inp) => { items[+inp.dataset.seasons].seasons = inp.value.split(/[,;]/).flatMap(p => { const r = p.trim().match(/^(\d+)\s*[–-]\s*(\d+)$/); return r ? Array.from({ length: +r[2] - +r[1] + 1 }, (_, i) => +r[1] + i) : /^\d+$/.test(p.trim()) ? [+p.trim()] : []; }); });
       on(el, 'click', '[data-rm]', (e, btn) => { items.splice(+btn.dataset.rm, 1); draw(el); });
+      const onlineBox = el.querySelector('[data-role=online-hits]');
+      const has = (type, id) => items.some(it => (it.tmdb && it.tmdb.tmdbType === type && it.tmdb.tmdbId === id) || (it.workId && state.works.get(it.workId)?.tmdbKey === `${type}:${id}`));
+      const searchOnline = debounce(async q => {
+        const seq = ++onlineSeq;
+        if (!online || q.trim().length < 2) { onlineBox.innerHTML = ''; return; }
+        paint(onlineBox, html`<div class="loading" style="padding:10px 0"><span class="spinner"></span>Suche bei TMDB …</div>`);
+        try {
+          const [cols, titles] = await Promise.all([tmdb.searchCollections(q).catch(() => []), tmdb.searchMulti(q)]);
+          if (seq !== onlineSeq) return;
+          const fresh = titles.filter(c => !has(c.tmdbType, c.tmdbId)).slice(0, 8);
+          paint(onlineBox, html`${cols.length || fresh.length ? html`<div class="group-title t-label">Bei TMDB</div>` : html`<p class="t-muted t-small" style="padding:8px 0">Bei TMDB nichts gefunden.</p>`}
+            <div class="rows">${cols.slice(0, 3).map(c => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" data-col="${c.id}"><div class="cover">${c.posterPath ? raw(`<img src="${tmdb.img(c.posterPath, 'w92')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div><div class="row__main"><div class="row__title">${c.name}</div><div class="row__sub">Filmreihe · Teile auswählen</div></div><div class="row__end">${icon('chevronRight', 18)}</div></button>`)}
+            ${fresh.map(c => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" data-addt="${c.tmdbType}:${c.tmdbId}"><div class="cover">${c.posterPath ? raw(`<img src="${tmdb.img(c.posterPath, 'w92')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div><div class="row__main"><div class="row__title">${c.title}</div><div class="row__sub">${[c.year, c.tmdbType === 'tv' ? 'Serie' : 'Film'].filter(Boolean).join(' · ')}</div></div><div class="row__end">${icon('plus', 18)}</div></button>`)}</div>`);
+          onlineBox._cands = titles;
+        } catch (err) { if (seq === onlineSeq) paint(onlineBox, html`<p class="t-muted t-small" style="padding:8px 0">TMDB: ${err.message}</p>`); }
+      }, 350);
       on(el, 'input', '[data-role=q]', e => {
         const hits = searchWorks(e.target.value, { limit: 8 }).filter(r => !r.partial && !items.some(it => it.workId === r.work.id));
-        paint(el.querySelector('[data-role=hits]'), hits.map(r => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" data-addw="${r.work.id}">${cover(r.work)}<div class="row__main"><div class="row__title">${r.work.title}</div><div class="row__sub">${r.work.year || ''}</div></div><div class="row__end">${icon('plus', 18)}</div></button>`));
+        paint(el.querySelector('[data-role=hits]'), html`${hits.length && online ? html`<div class="group-title t-label">In deiner Sammlung</div>` : ''}${hits.map(r => html`<button type="button" class="row row--compact" style="width:100%;text-align:left" data-addw="${r.work.id}">${cover(r.work)}<div class="row__main"><div class="row__title">${r.work.title}</div><div class="row__sub">${r.work.year || ''}</div></div><div class="row__end">${icon('plus', 18)}</div></button>`)}`);
         hydrateImages(el);
+        searchOnline(e.target.value);
       });
+      const addTmdb = cand => {
+        const local = state.works.get(idx.worksByTmdbKey.get(`${cand.tmdbType}:${cand.tmdbId}`)?.id);
+        if (local) {
+          const fmt = el.querySelector('input[name=format]:checked').value;
+          const standalone = (idx.editionsByWork.get(local.id) || []).find(x => !x.boxSetId && x.format === fmt);
+          if (!items.some(it => it.workId === local.id)) items.push({ workId: local.id, seasons: standalone?.seasons || [], editionId: standalone?.id || null, fresh: false });
+        } else if (!has(cand.tmdbType, cand.tmdbId)) items.push({ tmdb: cand, seasons: [], editionId: null, fresh: false });
+      };
+      const clearSearch = () => { el.querySelector('[data-role=q]').value = ''; el.querySelector('[data-role=hits]').innerHTML = ''; onlineBox.innerHTML = ''; };
+      on(el, 'click', '[data-addt]', (e, btn) => {
+        const [t, id] = btn.dataset.addt.split(':');
+        const cand = (onlineBox._cands || []).find(c => c.tmdbType === t && c.tmdbId === +id);
+        if (cand) addTmdb(cand);
+        clearSearch(); draw(el);
+      });
+      const loadCollection = async colId => {
+        paint(onlineBox, html`<div class="loading" style="padding:10px 0"><span class="spinner"></span>Lade Filmreihe …</div>`);
+        try {
+          const { name, parts } = await tmdb.collectionParts(colId);
+          onlineBox._parts = parts;
+          paint(onlineBox, html`<div class="panel" style="margin-top:10px"><div class="t-label" style="margin-bottom:8px">${name} – welche Teile sind in der Box?</div>
+            ${parts.map((c, i) => html`<label class="check-row" style="display:flex;gap:10px;align-items:center;padding:7px 0"><input type="checkbox" data-part="${i}" ${raw(has(c.tmdbType, c.tmdbId) ? 'disabled' : '')}><span>${c.title}${c.year ? html` <span class="t-faint">(${c.year})</span>` : ''}</span></label>`)}
+            <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-primary btn-sm" data-action="take-parts">Ausgewählte übernehmen</button><button type="button" class="btn btn-sm" data-action="cancel-parts">Abbrechen</button></div></div>`);
+          if (!el.querySelector('input[name=title]').value.trim()) el.querySelector('input[name=title]').value = name;
+        } catch (err) { paint(onlineBox, html`<p class="t-muted t-small">TMDB: ${err.message}</p>`); }
+      };
+      on(el, 'click', '[data-col]', (e, btn) => loadCollection(+btn.dataset.col));
+      if (preset.collectionId && online) loadCollection(preset.collectionId);
+      on(el, 'click', '[data-action=take-parts]', () => {
+        const picked = [...onlineBox.querySelectorAll('[data-part]:checked')].map(c => onlineBox._parts[+c.dataset.part]);
+        if (!picked.length) { toast('Bitte mindestens einen Teil auswählen.', { tone: 'warn' }); return; }
+        picked.forEach(addTmdb); clearSearch(); draw(el);
+      });
+      on(el, 'click', '[data-action=cancel-parts]', () => { onlineBox.innerHTML = ''; });
       on(el, 'click', '[data-addw]', (e, btn) => {
         const wid = btn.dataset.addw;
         const fmt = el.querySelector('input[name=format]:checked').value;
@@ -147,6 +206,14 @@ function editSheet(b) {
     const next = { ...box, title: d.title.trim(), format: d.format, types: d.types || [], label: d.label.trim(), ean, notes: d.notes.trim(), updatedAt: nowISO() };
     if (photo) { try { const rec = await saveUserImage(photo, { type: 'boxset', id: next.id }); if (next.coverImageId) await db.del('images', next.coverImageId); next.coverImageId = rec.id; } catch { toast('Foto konnte nicht gespeichert werden.', { tone: 'err' }); } }
     const ops = [{ store: 'boxsets', put: next }, { store: 'inventory', put: { ...inv, boxSetId: next.id, status: d.status, price: parseNumber(d.price), purchaseDate: d.purchaseDate, retailer: d.retailer.trim(), condition: d.condition, location: d.location.trim(), updatedAt: nowISO() } }];
+    if (!items.length) { toast('Bitte mindestens einen Film hinzufügen.', { tone: 'warn' }); return false; }
+    const pendingTmdb = items.filter(it => it.tmdb && !it.workId);
+    if (pendingTmdb.length) {
+      toast(`Lade ${pendingTmdb.length} ${pendingTmdb.length === 1 ? 'Titel' : 'Titel'} von TMDB …`);
+      try {
+        for (const it of pendingTmdb) { const { work } = await createWorkFromTmdb(it.tmdb.tmdbType, it.tmdb.tmdbId); it.workId = work.id; }
+      } catch (err) { toast('TMDB: ' + err.message, { tone: 'err' }); return false; }
+    }
     const keep = new Set();
     for (const it of items) {
       if (it.editionId && state.editions.get(it.editionId)) {

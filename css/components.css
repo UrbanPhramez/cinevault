@@ -431,3 +431,7 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--gold-2); }
 .kv dd a { color: var(--gold-2); text-decoration: none; }
 .kv dd a:active { opacity: .7; }
 .filmo-roles { row-gap: 8px; }
+/* Lange Knopftexte umbrechen statt über den Rand zu laufen (z. B. EAN-Sheet) */
+.btn-row { min-width: 0; }
+.btn-row > .btn { max-width: 100%; min-width: 0; }
+.btn-ai { white-space: normal; text-align: center; line-height: 1.25; }

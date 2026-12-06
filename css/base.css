@@ -96,3 +96,4 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   :root:not(.force-motion) *, :root:not(.force-motion) *::before, :root:not(.force-motion) *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
 :root.no-motion *, :root.no-motion *::before, :root.no-motion *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+.t-warn { color: var(--warn) !important; }

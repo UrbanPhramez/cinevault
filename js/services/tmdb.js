@@ -112,6 +112,15 @@ export function englishOverview(type, id) {
 export function collection(id) {
   return request(`/collection/${id}`, { language: 'de-DE' });
 }
+/** Filmreihen (z. B. „X-Men Filmreihe“) – für Boxsets/Trilogien. */
+export async function searchCollections(query) {
+  const r = await request('/search/collection', { query, language: 'de-DE' });
+  return (r.results || []).map(x => ({ id: x.id, name: x.name, posterPath: x.poster_path }));
+}
+export async function collectionParts(id) {
+  const c = await collection(id);
+  return { name: c.name, parts: (c.parts || []).map(candMovie).sort((a, b) => (a.year || 9999) - (b.year || 9999)) };
+}
 export function person(id) {
   return request(`/person/${id}`, { language: 'de-DE', append_to_response: 'combined_credits,external_ids' });
 }
