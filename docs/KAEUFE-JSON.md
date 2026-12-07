@@ -50,4 +50,6 @@ Mit einer Kaufdatei trägst du Käufe aus Rechnungen in CINEVAULT ein: **Mehr �
 | `items` + `boxTitle` | Box mit mehreren Titeln → wird als Boxset angelegt; vorhandene Einzel-Editionen im selben Format wandern hinein. |
 | `confirm: "ask"` | Zeile ist in der Vorschau nicht vorab angehakt (z. B. Titel, die nicht in der Sammlung standen). |
 
+Erneutes Einlesen: Schon übernommene Käufe (gleiche `id`) werden übersprungen. Bringt die Datei aber neue Angaben mit (z. B. eine nachrecherchierte `ean`, `edition`, `discs`, `types` oder `note`), trägt CINEVAULT nur die noch leeren Felder nach („Wird nachgetragen“); nichts Vorhandenes wird überschrieben.
+
 Zuordnung: zuerst TMDB-/IMDb-ID, dann Titel bzw. Originaltitel mit Jahr (±1), sonst die Suche. Wurde ein Titel mehrfach gekauft, bekommt die vorhandene Edition den jüngsten Kauf; ältere werden als „Zweites Exemplar?“ angeboten. Unbekannte Titel werden neu angelegt (mit TMDB-Schlüssel samt Cover und Daten).

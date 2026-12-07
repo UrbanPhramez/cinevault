@@ -21,7 +21,13 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.7.1, 07.12.2026)
+## Projektstand (Version 1.7.3, 07.12.2026)
+
+### Neu in 1.7.3
+- `planPurchases`: schon übernommene Käufe (`alreadyImported`) mit neuen Angaben → `kind: 'complete'` („Wird nachgetragen“, vorab an) über `completion(p)`: füllt nur leere Felder an Boxset/Edition (ean – nur wenn nicht schon anderswo vergeben –, label, types, discs bei Editionen) und hängt eine neue `note` an die Notiz des Exemplars. Anlass: KI-Recherche zur Suits-Box (EAN 5053083002008) sollte per JSON erfasst werden; vorher wurde der schon übernommene Kauf komplett übersprungen. Getestet: schon übernommen → EAN + Notiz nachgetragen, Sammlungssuche per EAN findet Suits; noch nicht übernommen → Boxset mit EAN; erneut → „Schon übernommen“.
+
+### Neu in 1.7.2
+- Nutzer sah nach dem Hochladen weiter 1.7.0: Repo und GitHub Pages hatten 1.7.1, aber der neue Service Worker wartete (`waiting`), bis der 8-s-Hinweis „Aktualisieren“ angetippt oder alle Tabs geschlossen wurden – normales Neuladen reicht dafür nicht. Jetzt `registerSW()` in app.js: automatisches `skipWaiting`, sobald nichts offen ist (kein `.sheet.show`/`dialog[open]`, kein fokussiertes Eingabefeld) oder die App in den Hintergrund geht; sonst Prüfung alle 2 s. `reg.update()` bei `visibilitychange` und alle 30 min. Nach dem Neuladen Toast „aktualisiert auf Version …“ (sessionStorage `cv-updated`).
 
 ### Neu in 1.7.1
 - Diagnose mit dem Backup des Nutzers (Computer, 19:54): 0 Kaufdaten, 0 importRef, 0 Boxsets, Exemplare unverändert seit 03.12. → der Import wurde nie übernommen (Vorschau geschlossen, kleiner „Übernehmen“-Knopf oben rechts übersehen). Mit genau diesen Daten funktioniert der Import (39 ergänzt, 3 Boxsets, Casper 02.12.2026 / 8,45 € / medimops).

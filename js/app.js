@@ -178,14 +178,28 @@ async function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   try {
     const reg = await navigator.serviceWorker.register('sw.js');
-    const onWaiting = w => toast('Eine neue Version von CINEVAULT ist verfügbar.', { tone: 'info', duration: 8000, action: { label: 'Aktualisieren', onClick: () => w.postMessage('skipWaiting') } });
+    // Neue Version automatisch aktivieren, sobald nichts offen ist (kein Fenster, keine Eingabe) –
+    // vorher musste man den kurzen Hinweis „Aktualisieren“ erwischen, sonst blieb die alte Version.
+    const busy = () => !!document.querySelector('.sheet.show, dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+    let pending = null, timer = null;
+    const activate = () => { if (!pending) return; try { sessionStorage.setItem('cv-updated', '1'); } catch { /* egal */ } pending.postMessage('skipWaiting'); pending = null; clearInterval(timer); };
+    const onWaiting = w => {
+      pending = w;
+      if (document.hidden || !busy()) return activate();
+      toast('Neue Version bereit – sie wird aktiv, sobald du hier fertig bist.', { tone: 'info', duration: 6000, action: { label: 'Jetzt', onClick: activate } });
+      clearInterval(timer); timer = setInterval(() => { if (!busy()) activate(); }, 2000);
+    };
     if (reg.waiting && navigator.serviceWorker.controller) onWaiting(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
       nw?.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) onWaiting(nw); });
     });
+    // Home-Screen-Apps werden selten neu geladen: beim Zurückkehren und alle 30 Minuten nach Updates sehen
+    document.addEventListener('visibilitychange', () => { if (document.hidden) activate(); else reg.update().catch(() => {}); });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded) { reloaded = true; location.reload(); } });
+    try { if (sessionStorage.getItem('cv-updated')) { sessionStorage.removeItem('cv-updated'); setTimeout(() => toast(`CINEVAULT wurde auf Version ${APP_VERSION} aktualisiert.`), 800); } } catch { /* egal */ }
   } catch (e) { console.warn('Service Worker nicht registriert:', e); }
 }
 

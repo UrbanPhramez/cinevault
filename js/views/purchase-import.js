@@ -14,6 +14,7 @@ const KIND = {
   new: { label: 'Neu in der Sammlung', tone: 'gold' },
   otherFormat: { label: 'Neue Edition', tone: 'gold' },
   extra: { label: 'Zweites Exemplar?', tone: 'warn' },
+  complete: { label: 'Wird nachgetragen', tone: 'gold' },
   done: { label: 'Schon übernommen', tone: 'muted' },
 };
 
@@ -71,7 +72,7 @@ export function openPurchaseImport(text = null, fileName = '') {
   }
 
   function drawPlan(el) {
-    const groups = ['update', 'box', 'new', 'otherFormat', 'extra', 'done'].map(k => ({ k, list: rows.filter(r => r.kind === k) })).filter(g => g.list.length);
+    const groups = ['update', 'complete', 'box', 'new', 'otherFormat', 'extra', 'done'].map(k => ({ k, list: rows.filter(r => r.kind === k) })).filter(g => g.list.length);
     paint(el.querySelector('[data-role=body]'), html`
       ${notice({ tone: 'warn', iconName: 'alert', title: 'Vorschau – noch nichts übernommen', body: 'Prüfe die Zuordnungen und tippe dann unten auf „Jetzt übernehmen“.' })}
       <div class="panel" style="margin:14px 0"><div class="t-small"><strong>${meta.name || 'Datei'}</strong>${meta.source ? html` · ${meta.source}` : ''}</div>
@@ -107,7 +108,7 @@ export function openPurchaseImport(text = null, fileName = '') {
       const big = el.querySelector('[data-action=apply] [data-role=apply-label]');
       const res = await applyPurchases(rows, (i, total, title) => { if (b) b.textContent = `${i}/${total} …`; if (big) big.textContent = `Übernehme ${i} von ${total} …`; void title; });
       applied = true;
-      const parts = [res.updated && `${res.updated} ergänzt`, res.boxes && `${res.boxes} Boxsets angelegt`, res.created && `${res.created} neu`, res.extra && `${res.extra} weitere Exemplare`].filter(Boolean);
+      const parts = [res.updated && `${res.updated} ergänzt`, res.boxes && `${res.boxes} Boxsets angelegt`, res.created && `${res.created} neu`, res.extra && `${res.extra} weitere Exemplare`, res.completed && `${res.completed} nachgetragen`].filter(Boolean);
       toast(`Käufe übernommen: ${parts.join(', ') || 'nichts geändert'}. Eine Sicherheitskopie von vorher liegt unter Daten → Sicherheitskopien.`, { check: true, duration: 8000 });
       return true;
     } catch (e) { toast('Import fehlgeschlagen: ' + e.message, { tone: 'err', duration: 8000 }); return false; }

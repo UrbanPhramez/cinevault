@@ -16,6 +16,10 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.7.3**:
+  - Käufe-Import trägt bei schon übernommenen Käufen fehlende Angaben nach (EAN, Edition, Discs, Merkmale, Notiz) – Vorhandenes wird nie überschrieben. So lassen sich z. B. Barcodes aus einer Recherche nachreichen.
+- **Neu in 1.7.2**:
+  - Updates kommen von selbst: Eine neue Version wird automatisch aktiv, sobald kein Fenster und keine Eingabe offen ist (danach Hinweis „aktualisiert auf …“). Die App sieht beim Zurückkehren und alle 30 Minuten nach Updates.
 - **Neu in 1.7.1**:
   - Käufe-Import: großer Knopf „… Käufe jetzt übernehmen“ am Ende der Vorschau, Hinweis „Vorschau – noch nichts übernommen“, Warnung beim Schließen ohne Übernehmen. Titel, die nicht (mehr) in der Sammlung sind, werden nicht vorab angehakt.
 - **Neu in 1.7**:

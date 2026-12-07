@@ -76,11 +76,29 @@ function alreadyImported(id) {
     (i.boxSetId && state.boxsets.has(i.boxSetId) && idx.inventoryByBoxSet.get(i.boxSetId) === i)));
 }
 
+/** Was ein schon übernommener Kauf noch ergänzen kann (nur leere Felder, nichts wird überschrieben). */
+function completion(p) {
+  const inv = [...state.inventory.values()].find(i => i.importRef === p.id && ((i.boxSetId && state.boxsets.has(i.boxSetId)) || (i.editionId && state.editions.has(i.editionId))));
+  if (!inv) return null;
+  const target = inv.boxSetId ? state.boxsets.get(inv.boxSetId) : state.editions.get(inv.editionId);
+  const patch = {}, text = [];
+  if (p.ean && !target.ean && !findOtherEan(p.ean, target.id)) { patch.ean = p.ean; text.push(`EAN ${p.ean}`); }
+  if (p.label && !target.label && p.label !== target.title) { patch.label = p.label; text.push(`Edition „${p.label}“`); }
+  const newTypes = p.types.filter(t => !(target.types || []).includes(t));
+  if (newTypes.length) { patch.types = [...(target.types || []), ...newTypes]; text.push(`Merkmale ${newTypes.join(', ')}`); }
+  if (!inv.boxSetId && p.discs && target.discs == null) { patch.discs = p.discs; text.push(`${p.discs} Discs`); }
+  const note = p.note && !(inv.notes || '').includes(p.note) ? p.note : '';
+  if (note) text.push('Notiz');
+  if (!text.length) return null;
+  return { store: inv.boxSetId ? 'boxsets' : 'editions', id: target.id, patch, inv: note ? { id: inv.id, notes: [inv.notes, note].filter(Boolean).join(' · ') } : null, text: text.join(', ') };
+}
+const findOtherEan = (ean, selfId) => [...state.editions.values(), ...state.boxsets.values()].some(x => x.ean === ean && x.id !== selfId);
+
 const euro = v => (v == null ? '–' : `${v.toFixed(2).replace('.', ',')} €`);
 
 /**
  * Vorschau. Jede Zeile: { p, kind, on, title, detail, targets }.
- * kind: update | box | new | extra (zweites Exemplar) | otherFormat | done (schon übernommen) | unclear
+ * kind: update | box | new | extra (zweites Exemplar) | otherFormat | complete (schon übernommen, ergänzt leere Felder) | done (schon übernommen) | unclear
  */
 export function planPurchases(purchases) {
   const taken = new Set();
@@ -90,7 +108,11 @@ export function planPurchases(purchases) {
   for (const { p, i } of order) {
     const head = p.items.length > 1 ? (p.boxTitle || p.label || p.productTitle || p.items.map(x => x.title).join(' / ')) : p.items[0].title;
     const base = { p, i, title: head, sub: [p.date && fmtD(p.date), euro(p.price), p.shop, FORMATS[p.format]?.label, p.label].filter(Boolean).join(' · ') };
-    if (alreadyImported(p.id)) { rows.push({ ...base, kind: 'done', on: false, detail: 'Bereits übernommen – wird übersprungen.' }); continue; }
+    if (alreadyImported(p.id)) {
+      const add = completion(p);
+      rows.push(add ? { ...base, kind: 'complete', on: true, add, detail: `Bereits übernommen – ergänzt: ${add.text}.` } : { ...base, kind: 'done', on: false, detail: 'Bereits übernommen – wird übersprungen.' });
+      continue;
+    }
     const targets = p.items.map(it => {
       const work = matchWork(it);
       const ed = work ? pickEdition(work, p, it, taken) : null;
@@ -156,6 +178,15 @@ export async function applyPurchases(rows, onProgress = () => {}) {
     if (!row.on || row.kind === 'done') { res.skipped++; continue; }
     const { p } = row;
     const ops = [];
+    if (row.kind === 'complete') {
+      const cur = state[row.add.store].get(row.add.id);
+      if (cur) ops.push({ store: row.add.store, put: { ...cur, ...row.add.patch, updatedAt: nowISO() } });
+      const inv = row.add.inv && state.inventory.get(row.add.inv.id);
+      if (inv) ops.push({ store: 'inventory', put: { ...inv, notes: row.add.inv.notes, updatedAt: nowISO() } });
+      if (ops.length) await commit(ops, { reason: 'purchase-import', silent: true });
+      res.completed = (res.completed || 0) + 1;
+      continue;
+    }
     if (row.kind === 'box') {
       const box = { id: uid('b'), title: row.title, format: p.format, label: p.label && p.label !== row.title ? p.label : '', types: p.types, ean: p.ean, coverImageId: null, notes: p.productTitle ? `Rechnung: ${p.productTitle}` : '', createdAt: nowISO(), updatedAt: nowISO() };
       ops.push({ store: 'boxsets', put: box }, { store: 'inventory', put: newInventory({ boxSetId: box.id, status: 'owned', ...invFields(p) }) });
