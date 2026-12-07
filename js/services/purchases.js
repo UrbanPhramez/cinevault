@@ -105,7 +105,7 @@ export function planPurchases(purchases) {
       continue;
     }
     const t = targets[0];
-    if (!t.work) { rows.push({ ...base, kind: 'new', on: p.confirm !== 'ask', targets, detail: `Nicht in deiner Sammlung – wird neu angelegt${tmdb.hasKey() ? ' (Daten von TMDB)' : ''}.${p.note ? ' ' + p.note : ''}` }); continue; }
+    if (!t.work) { rows.push({ ...base, kind: 'new', on: false, targets, detail: `Nicht in deiner Sammlung (evtl. gelöscht) – anhaken, um ihn neu anzulegen${tmdb.hasKey() ? ' (Daten von TMDB)' : ''}.${p.note ? ' ' + p.note : ''}` }); continue; }
     if (!t.ed) {
       const other = (idx.editionsByWork.get(t.work.id) || []).length;
       const dup = other && (idx.editionsByWork.get(t.work.id) || []).some(e => e.format === p.format);

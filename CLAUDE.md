@@ -21,7 +21,12 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.7.0, 07.12.2026)
+## Projektstand (Version 1.7.1, 07.12.2026)
+
+### Neu in 1.7.1
+- Diagnose mit dem Backup des Nutzers (Computer, 19:54): 0 Kaufdaten, 0 importRef, 0 Boxsets, Exemplare unverändert seit 03.12. → der Import wurde nie übernommen (Vorschau geschlossen, kleiner „Übernehmen“-Knopf oben rechts übersehen). Mit genau diesen Daten funktioniert der Import (39 ergänzt, 3 Boxsets, Casper 02.12.2026 / 8,45 € / medimops).
+- UX: großer „Jetzt übernehmen“-Knopf am Ende der Vorschau (sticky), Warnhinweis oben, Toast beim Schließen ohne Übernehmen. `kind: 'new'` immer `on: false` (11:14 war vom Nutzer gelöscht und wäre sonst wieder angelegt worden).
+
 
 ### Neu in 1.7.0
 - **Fehler „Kaufdaten übernommen, aber nicht sichtbar“** (Rückmeldung 07.12., Casper am Computer): `idx.inventoryByEdition` war „letzter gewinnt“ – bei mehreren Exemplar-Datensätzen je Edition konnte ein leerer den importierten verdecken. Jetzt Rangfolge (importRef > Kaufdatum > Preis > jüngste Änderung), `repo.repairInventory()` beim Start führt Doppel zusammen, `purchases.alreadyImported` zählt nur sichtbare Datensätze (sonst erneut „Wird ergänzt“).

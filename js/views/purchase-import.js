@@ -19,12 +19,15 @@ const KIND = {
 
 /** Öffnet den Import; optional direkt mit Dateiinhalt (z. B. nach Ziehen ins Fenster). */
 export function openPurchaseImport(text = null, fileName = '') {
-  let rows = null, meta = null;
+  let rows = null, meta = null, applied = false, closeSheet = null;
   const sheet = openSheet({
     title: 'Käufe importieren',
     content: html`<div data-role="body"></div>`,
     primary: { label: 'Übernehmen', onClick: api => apply(api.el) },
-    onMount(el) {
+    onClose: () => { if (rows && !applied && rows.some(r => r.on && r.kind !== 'done')) toast('Die Käufe wurden NICHT übernommen – dafür in der Vorschau unten auf „Jetzt übernehmen“ tippen.', { tone: 'warn', duration: 8000 }); },
+    onMount(el, close) {
+      closeSheet = close;
+      on(el, 'click', '[data-action=apply]', async () => { if (await apply(el)) closeSheet?.(); });
       draw(el);
       if (text) load(el, text, fileName);
       on(el, 'change', '[data-role=file]', async e => { const f = e.target.files?.[0]; if (f) load(el, await f.text(), f.name); e.target.value = ''; });
@@ -70,7 +73,8 @@ export function openPurchaseImport(text = null, fileName = '') {
   function drawPlan(el) {
     const groups = ['update', 'box', 'new', 'otherFormat', 'extra', 'done'].map(k => ({ k, list: rows.filter(r => r.kind === k) })).filter(g => g.list.length);
     paint(el.querySelector('[data-role=body]'), html`
-      <div class="panel" style="margin-bottom:14px"><div class="t-small"><strong>${meta.name || 'Datei'}</strong>${meta.source ? html` · ${meta.source}` : ''}</div>
+      ${notice({ tone: 'warn', iconName: 'alert', title: 'Vorschau – noch nichts übernommen', body: 'Prüfe die Zuordnungen und tippe dann unten auf „Jetzt übernehmen“.' })}
+      <div class="panel" style="margin:14px 0"><div class="t-small"><strong>${meta.name || 'Datei'}</strong>${meta.source ? html` · ${meta.source}` : ''}</div>
         <div class="t-caption" style="margin-top:4px">${fmtNumber(meta.total)} Käufe · zusammen ${meta.sum.toFixed(2).replace('.', ',')} €</div></div>
       ${rows.some(r => r.kind === 'extra') ? notice({ tone: 'warn', iconName: 'alert', body: 'Manche Titel wurden mehrfach gekauft. Der jüngste Kauf wird deiner vorhandenen Edition zugeordnet; ältere sind als „Zweites Exemplar?“ markiert und nicht angehakt – hake sie an, wenn du beide besitzt.' }) : ''}
       <div class="btn-row" style="margin:12px 0 4px"><button type="button" class="btn btn-sm btn-ghost" data-action="all" data-v="1">Alle anhaken</button><button type="button" class="btn btn-sm btn-ghost" data-action="all" data-v="0">Keine</button><button type="button" class="btn btn-sm btn-ghost" data-action="again">Andere Datei</button></div>
@@ -79,7 +83,9 @@ export function openPurchaseImport(text = null, fileName = '') {
           <input type="checkbox" data-row="${rows.indexOf(r)}" ${raw(r.on ? 'checked' : '')} ${raw(r.kind === 'done' ? 'disabled' : '')} style="margin-top:4px;width:20px;height:20px;flex:none">
           <div class="row__main"><div class="row__title" style="white-space:normal">${r.title}</div>
             <div class="row__sub">${r.sub}</div>
-            <div class="row__extra" style="white-space:normal">${r.detail}</div></div></label>`)}</div>`)}`);
+            <div class="row__extra" style="white-space:normal">${r.detail}</div></div></label>`)}</div>`)}
+      <button type="button" class="btn btn-primary btn-block purchase-apply" data-action="apply">${icon('check', 20)}<span data-role="apply-label">Jetzt übernehmen</span></button>
+      <p class="hint" style="text-align:center;margin-top:8px">Vorher wird automatisch eine Sicherheitskopie angelegt.</p>`);
     updateCount(el);
   }
 
@@ -87,6 +93,8 @@ export function openPurchaseImport(text = null, fileName = '') {
     const n = rows ? rows.filter(r => r.on && r.kind !== 'done').length : 0;
     const b = primaryBtn(el);
     if (b) { b.textContent = n ? `Übernehmen (${n})` : 'Übernehmen'; if (n) b.removeAttribute('disabled'); else b.setAttribute('disabled', ''); }
+    const big = el.querySelector('[data-action=apply]');
+    if (big) { big.querySelector('[data-role=apply-label]').textContent = n ? `${n} ${n === 1 ? 'Kauf' : 'Käufe'} jetzt übernehmen` : 'Nichts ausgewählt'; big.disabled = !n; }
   }
 
   async function apply(el) {
@@ -96,7 +104,9 @@ export function openPurchaseImport(text = null, fileName = '') {
     const b = primaryBtn(el);
     try {
       await snapshot('Vor Käufe-Import');
-      const res = await applyPurchases(rows, (i, total, title) => { if (b) b.textContent = `${i}/${total} …`; void title; });
+      const big = el.querySelector('[data-action=apply] [data-role=apply-label]');
+      const res = await applyPurchases(rows, (i, total, title) => { if (b) b.textContent = `${i}/${total} …`; if (big) big.textContent = `Übernehme ${i} von ${total} …`; void title; });
+      applied = true;
       const parts = [res.updated && `${res.updated} ergänzt`, res.boxes && `${res.boxes} Boxsets angelegt`, res.created && `${res.created} neu`, res.extra && `${res.extra} weitere Exemplare`].filter(Boolean);
       toast(`Käufe übernommen: ${parts.join(', ') || 'nichts geändert'}. Eine Sicherheitskopie von vorher liegt unter Daten → Sicherheitskopien.`, { check: true, duration: 8000 });
       return true;

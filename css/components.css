@@ -468,3 +468,4 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--gold-2); }
 .sync-status svg { flex: none; margin-top: 1px; }
 .sync-steps { margin: 10px 0 8px 18px; display: grid; gap: 8px; color: var(--text-2); }
 .sync-steps a { color: var(--gold-2); }
+.purchase-apply { margin-top: 22px; min-height: 54px; font-size: 17px; position: sticky; bottom: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }

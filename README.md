@@ -16,6 +16,8 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.7.1**:
+  - Käufe-Import: großer Knopf „… Käufe jetzt übernehmen“ am Ende der Vorschau, Hinweis „Vorschau – noch nichts übernommen“, Warnung beim Schließen ohne Übernehmen. Titel, die nicht (mehr) in der Sammlung sind, werden nicht vorab angehakt.
 - **Neu in 1.7**:
   - **Automatischer Abgleich iPhone ↔ Computer** über ein privates Repository im eigenen GitHub-Konto (kostenlos, Fine-grained Token nur für dieses Repository, bleibt lokal). Abgleich beim Öffnen, beim Zurückkehren in die App und kurz nach Änderungen; Löschungen, Käufe und Fotos inklusive; gleichzeitige Änderungen werden zusammengeführt.
   - **Sammlung → Ansicht „Käufe“** (Einkaufswagen-Symbol): alle Käufe nach Monat mit Datum, Händler, Edition, Preis, Bestell- und Rechnungsnummer; Summe, Durchschnitt, Monatssummen; Suche und Filter wirken mit.
