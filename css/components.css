@@ -435,3 +435,4 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--gold-2); }
 .btn-row { min-width: 0; }
 .btn-row > .btn { max-width: 100%; min-width: 0; }
 .btn-ai { white-space: normal; text-align: center; line-height: 1.25; }
+.pill-bad { background: rgba(210,96,86,.16); color: #E08A80; }

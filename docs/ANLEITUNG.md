@@ -239,3 +239,16 @@ Hinweis: Löschungen von vor Version 1.4.2 sind nicht vermerkt und werden nicht 
 Ein neuer Computer startet mit der Filmliste **ohne Cover** – die Bilder kommen von TMDB. Zwei Wege:
 - **TMDB-Schlüssel eintragen:** Mehr → Einstellungen → TMDB. Sobald du den Schlüssel einfügst, prüft CINEVAULT ihn und lädt Cover und Filmdaten automatisch (bei 128 Filmen einige Minuten; die App bleibt nutzbar).
 - **Oder Backup vom iPhone übernehmen** (Mehr → Daten → Backup einlesen → „Durch Backup ersetzen“). Dann kommen alle Cover, eigenen Fotos und Änderungen vom iPhone mit.
+
+## 13. Bewertungen von IMDb, Rotten Tomatoes und Metacritic (Version 1.5)
+1. Kostenlosen OMDb-Schlüssel besorgen (omdbapi.com → „FREE“, Link in der E-Mail bestätigen).
+2. **Mehr → Einstellungen → OMDb** den Schlüssel einfügen. CINEVAULT prüft ihn sofort und lädt dann die Bewertungen für alle Filme mit IMDb-ID – zuerst deine Sammlung, dann die Wünsche.
+3. Auf jeder Filmseite stehen oben **IMDb**, **RT** (Rotten Tomatoes, in Prozent) und **MC** (Metacritic, 0–100), weiter unten mit Stimmenzahl und Datum.
+4. In der Sammlung kannst du nach IMDb-Bewertung, Anzahl der IMDb-Stimmen, Rotten Tomatoes oder Metacritic sortieren.
+
+Gut zu wissen:
+- Die Zuordnung läuft über die IMDb-ID, die CINEVAULT von TMDB bekommt. Filme ohne TMDB-Verknüpfung erhalten deshalb keine Bewertungen.
+- Werte werden gespeichert und erst nach 30 Tagen neu abgefragt. Pro Film genügt eine Anfrage für alle drei Werte.
+- Der kostenlose Schlüssel erlaubt 1.000 Anfragen am Tag; CINEVAULT hört vorsichtshalber bei 900 auf (einstellbar) und macht am nächsten Tag weiter.
+- Nicht jeder Titel hat alle drei Werte – vor allem Serien und deutsche Filme haben oft keinen Rotten-Tomatoes- oder Metacritic-Wert. Dann steht dort „–“.
+- Der Schlüssel bleibt nur auf deinem Gerät. Am Computer trägst du ihn dort noch einmal ein.

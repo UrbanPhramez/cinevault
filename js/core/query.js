@@ -1,5 +1,5 @@
 // Filtern & Sortieren der Sammlung (rein funktional, offline)
-import { state, idx, personalRating, imdbRating } from './repo.js';
+import { state, idx, personalRating, imdbRating, ratingOf } from './repo.js';
 import { ownership } from './status.js';
 import { compareText, decadeOf, countryName, fold } from './util.js';
 import { FORMATS, groupOfJob, isSeriesType } from './model.js';
@@ -9,6 +9,9 @@ export const SORTS = {
   originalTitle: 'Originaltitel',
   year: 'Erscheinungsjahr',
   imdb: 'IMDb-Bewertung',
+  imdbVotes: 'Anzahl IMDb-Stimmen',
+  rt: 'Rotten Tomatoes',
+  metacritic: 'Metacritic',
   personal: 'Eigene Bewertung',
   purchase: 'Kaufdatum',
   added: 'Hinzugefügt',
@@ -91,6 +94,9 @@ export function sortWorks(works, by = 'title', dir = 'asc') {
     originalTitle: w => fold(w.originalTitle || w.title).replace(/^(the|a|an|der|die|das|le|la|les) /, ''),
     year: w => w.year ?? null,
     imdb: w => imdbRating(w.id)?.value ?? null,
+    imdbVotes: w => imdbRating(w.id)?.votes ?? null,
+    rt: w => ratingOf(w.id, 'rt')?.value ?? null,
+    metacritic: w => ratingOf(w.id, 'metacritic')?.value ?? null,
     personal: w => personalRating(w.id),
     purchase: w => purchaseDate(w.id) || null,
     added: w => w.createdAt,

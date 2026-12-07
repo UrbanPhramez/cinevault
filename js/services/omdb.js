@@ -44,10 +44,28 @@ export async function testKey(key) {
   return r.Title ? true : false;
 }
 
-/** Liefert {value, votes} oder {value:null} wenn OMDb keine Bewertung kennt. */
-export async function imdbRatingById(imdbId) {
+const num = v => (v == null || v === 'N/A' || v === '' ? null : v);
+
+/**
+ * Alle Bewertungen aus EINER Anfrage (IMDb-ID aus TMDB = eindeutige Zuordnung):
+ * imdb {value 0–10, votes}, rt {value 0–100 %}, metacritic {value 0–100}. Fehlt eine Angabe, ist value null.
+ */
+export async function ratingsById(imdbId) {
   const r = await call({ i: imdbId });
-  const value = r.imdbRating && r.imdbRating !== 'N/A' ? parseFloat(r.imdbRating) : null;
-  const votes = r.imdbVotes && r.imdbVotes !== 'N/A' ? parseInt(r.imdbVotes.replace(/[^\d]/g, ''), 10) : null;
-  return { value, votes };
+  const list = Array.isArray(r.Ratings) ? r.Ratings : [];
+  const src = name => list.find(x => x.Source === name)?.Value;
+  const imdbValue = num(r.imdbRating) ?? (src('Internet Movie Database') || '').split('/')[0];
+  const rt = num(src('Rotten Tomatoes'));
+  const mc = num(r.Metascore) ?? (num(src('Metacritic')) || '').split('/')[0];
+  return {
+    type: r.Type || null,
+    imdb: { value: num(imdbValue) != null ? parseFloat(imdbValue) : null, votes: num(r.imdbVotes) != null ? parseInt(String(r.imdbVotes).replace(/[^\d]/g, ''), 10) : null },
+    rt: { value: rt != null ? parseInt(rt, 10) : null },
+    metacritic: { value: num(mc) != null ? parseInt(mc, 10) : null },
+  };
+}
+
+/** Kompatibel zu älteren Aufrufen: nur IMDb. */
+export async function imdbRatingById(imdbId) {
+  return (await ratingsById(imdbId)).imdb;
 }

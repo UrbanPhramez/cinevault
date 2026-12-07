@@ -1,6 +1,7 @@
 // Metadaten-Anreicherung: TMDB-Zuordnung, Besetzung/Stab, Reihen, Staffeln, IMDb-Bewertungen.
 // Fortschritt wird pro Werk gespeichert → jederzeit unterbrechbar und später fortsetzbar.
 import { state, idx, commit, touchWork } from '../core/repo.js';
+import { ownership } from '../core/status.js';
 import { uid, nowISO, fold, sleep } from '../core/util.js';
 import { newWork } from '../core/model.js';
 import { pref } from '../core/prefs.js';
@@ -98,16 +99,30 @@ async function collectionOps(workId, bc) {
   return ops;
 }
 
+/** Bewertungs-Datensätze für IMDb, Rotten Tomatoes und Metacritic (eine OMDb-Anfrage). */
+const RATING_SOURCES = ['imdb', 'rt', 'metacritic'];
 async function ratingOps(work) {
   if (!work.imdbId || !omdb.hasKey() || omdb.quota().remaining <= 0) return [];
+  const t = nowISO();
+  const rec = (source, value, votes = null) => ({ store: 'ratings', put: { id: `${work.id}|${source}`, workId: work.id, source, value, votes, fetchedAt: t, via: 'OMDb', imdbId: work.imdbId } });
   try {
-    const r = await omdb.imdbRatingById(work.imdbId);
-    return [{ store: 'ratings', put: { id: `${work.id}|imdb`, workId: work.id, source: 'imdb', value: r.value, votes: r.votes, fetchedAt: nowISO(), via: 'OMDb' } }];
+    const r = await omdb.ratingsById(work.imdbId);
+    return [rec('imdb', r.imdb.value, r.imdb.votes), rec('rt', r.rt.value), rec('metacritic', r.metacritic.value)];
   } catch (e) {
-    if (e.code === 'notfound') return [{ store: 'ratings', put: { id: `${work.id}|imdb`, workId: work.id, source: 'imdb', value: null, votes: null, fetchedAt: nowISO(), via: 'OMDb' } }];
+    if (e.code === 'notfound') return RATING_SOURCES.map(s => rec(s, null)); // gemerkt: OMDb kennt den Titel nicht
     if (e.code === 'auth' || e.code === 'limit') throw e;
     return [];
   }
+}
+
+/** Muss neu abgerufen werden? (nie abgerufen, älter als maxAgeDays, andere IMDb-ID oder RT/Metacritic fehlen noch) */
+export function ratingsStale(w, maxAgeDays = pref('ratingMaxAgeDays')) {
+  if (!w.imdbId) return false;
+  const r = idx.ratingsByWork.get(w.id) || {};
+  const im = r.imdb;
+  if (!im || !im.fetchedAt || !r.rt || !r.metacritic) return true;
+  if (im.imdbId && im.imdbId !== w.imdbId) return true;
+  return Date.parse(im.fetchedAt) < Date.now() - (Number(maxAgeDays) || 30) * 864e5;
 }
 
 /** Verknüpft ein Werk fest mit einem TMDB-Eintrag und lädt alle Daten. */
@@ -222,11 +237,10 @@ export function stopEnrichment() { job.stopRequested = true; notify(); }
 export async function refreshRatings({ maxAgeDays = pref('ratingMaxAgeDays'), workIds = null } = {}) {
   if (job.running) return;
   if (!omdb.hasKey()) { job.message = 'Bitte zuerst einen OMDb-API-Schlüssel hinterlegen.'; notify(); return; }
-  const cutoff = Date.now() - maxAgeDays * 864e5;
-  const list = [...state.works.values()].filter(w => w.imdbId && (!workIds || workIds.includes(w.id)) && (() => {
-    const r = idx.ratingsByWork.get(w.id)?.imdb;
-    return !r || !r.fetchedAt || Date.parse(r.fetchedAt) < cutoff;
-  })());
+  // Zwischenspeicher: nur abrufen, was fehlt oder veraltet ist; eigene Filme zuerst, dann Wünsche, dann der Rest
+  const rank = w => { const o = ownership(w.id); return o.owned ? 0 : o.wish || o.ordered ? 1 : 2; };
+  const list = [...state.works.values()].filter(w => (!workIds || workIds.includes(w.id)) && (workIds ? !!w.imdbId : ratingsStale(w, maxAgeDays))).sort((a, b) => rank(a) - rank(b));
+  if (!list.length) { job.message = 'Alle Bewertungen sind aktuell.'; notify(); return; }
   Object.assign(job, { running: true, stopRequested: false, total: list.length, done: 0, matched: 0, errors: 0, message: '', kind: 'ratings' });
   notify();
   for (const w of list) {

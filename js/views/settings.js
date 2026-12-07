@@ -7,8 +7,9 @@ import { SORTS } from '../core/query.js';
 import { fmtNumber, fmtDateTime } from '../core/util.js';
 import * as tmdb from '../services/tmdb.js';
 import * as omdb from '../services/omdb.js';
-import { job, onJob, startEnrichment, stopEnrichment, refreshRatings, pendingWorks } from '../services/enrich.js';
-import { settings, setSetting } from '../core/repo.js';
+import { job, onJob, startEnrichment, stopEnrichment, refreshRatings, pendingWorks, ratingsStale } from '../services/enrich.js';
+import * as omdbSvc from '../services/omdb.js';
+import { settings, setSetting, state } from '../core/repo.js';
 import { renderRoute } from '../app.js';
 import { DEFAULT_SHOPS } from '../services/links.js';
 
@@ -65,8 +66,8 @@ function draw(root, query = {}) {
         <li>Den „API-Schlüssel“ oder das „API-Lesezugriffstoken“ kopieren und hier einfügen.</li></ol></details>
     </div>
     <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong class="t-head">OMDb (IMDb-Bewertungen)</strong>${statusOf('omdb')}</div>
-      <p class="t-caption" style="margin-top:4px">Echte IMDb-Bewertung und Stimmenzahl. Heute verwendet: ${fmtNumber(q.used)} von ${fmtNumber(q.limit)} Anfragen${q.blocked ? ' – Limit erreicht' : ''}.</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><strong class="t-head">OMDb (IMDb, Rotten Tomatoes, Metacritic)</strong>${statusOf('omdb')}</div>
+      <p class="t-caption" style="margin-top:4px">IMDb-Bewertung mit Stimmenzahl, Rotten-Tomatoes-Wert und Metascore – eine Anfrage pro Titel, zugeordnet über die IMDb-ID aus TMDB. Der Schlüssel bleibt nur auf diesem Gerät. Werte werden zwischengespeichert und erst nach der eingestellten Zeit erneut abgerufen. Heute verwendet: ${fmtNumber(q.used)} von ${fmtNumber(q.limit)} Anfragen${q.blocked ? ' – Limit erreicht' : ''}.</p>
       <div class="field" style="margin-top:12px"><label>API-Schlüssel</label><input class="input key-input" data-key="omdbKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" value="${pref('omdbKey')}" placeholder="z. B. a1b2c3d4"></div>
       <div class="field" style="margin-top:12px"><label>Eigenes Tageslimit (kostenlos: max. 1.000)</label><input class="input" data-num="omdbDailyLimit" inputmode="numeric" value="${pref('omdbDailyLimit')}"></div>
       <div class="btn-row" style="margin-top:10px"><button class="btn btn-sm" data-test="omdb">Verbindung testen</button><button class="btn btn-sm btn-ghost" data-show="omdbKey">Anzeigen</button></div>
@@ -79,7 +80,7 @@ function draw(root, query = {}) {
     <div class="group-title t-label">Metadaten</div>
     <div class="group">
       <button class="cell" data-action="enrich" ${raw(tmdb.hasKey() ? '' : 'disabled')}><span class="cell__icon">${icon('refresh', 18)}</span><span class="cell__main"><span class="cell__title">Metadaten ergänzen</span><div class="cell__sub">${pending ? `${fmtNumber(pending)} Titel ausstehend · unterbrechbar & fortsetzbar` : 'Alle Titel abgeglichen'}</div></span></button>
-      <button class="cell" data-action="ratings" ${raw(omdb.hasKey() ? '' : 'disabled')}><span class="cell__icon">${icon('star', 18)}</span><span class="cell__main"><span class="cell__title">IMDb-Bewertungen aktualisieren</span><div class="cell__sub">Nur Bewertungen älter als ${pref('ratingMaxAgeDays')} Tage · Tageslimit wird eingehalten</div></span></button>
+      <button class="cell" data-action="ratings" ${raw(omdb.hasKey() ? '' : 'disabled')}><span class="cell__icon">${icon('star', 18)}</span><span class="cell__main"><span class="cell__title">Bewertungen aktualisieren</span><div class="cell__sub">IMDb, Rotten Tomatoes, Metacritic · nur fehlende oder älter als ${pref('ratingMaxAgeDays')} Tage · Tageslimit wird eingehalten</div></span></button>
       <div class="cell cell--plain"><span class="cell__main"><span class="cell__title">Cover offline speichern</span><div class="cell__sub">Lädt Cover beim Abgleich in den Offline-Speicher</div></span>${switchEl('prefetchImages', pref('prefetchImages'), 'data-switch')}</div>
     </div>
     <div id="job-panel">${jobPanel()}</div>
@@ -150,6 +151,15 @@ export function render(root, params, query) {
           const n = pendingWorks().length;
           if (n) { toast(`Schlüssel funktioniert. Cover und Filmdaten für ${n} Titel werden jetzt geladen …`, { check: true, duration: 6000 }); startEnrichment(); }
         } catch (err) { toast(`TMDB-Schlüssel funktioniert nicht: ${err.message}`, { tone: 'err', duration: 7000 }); }
+      }
+      // OMDb: Schlüssel prüfen (1 Anfrage) und Bewertungen automatisch abrufen
+      if (i.dataset.key === 'omdbKey' && i.value.trim() && navigator.onLine) {
+        try {
+          if (!(await omdbSvc.testKey(i.value.trim()))) throw new Error('keine gültige Antwort von OMDb');
+          const n = [...state.works.values()].filter(w => ratingsStale(w)).length;
+          toast(n ? `OMDb-Schlüssel funktioniert. Bewertungen für ${n} Titel werden geladen …` : 'OMDb-Schlüssel funktioniert.', { check: true, duration: 6000 });
+          if (n && !job.running) refreshRatings();
+        } catch (err) { toast(`OMDb-Schlüssel funktioniert nicht: ${err.message}`, { tone: 'err', duration: 7000 }); }
       }
     }),
     on(root, 'change', '[data-num]', async (e, i) => { const v = Math.max(1, Math.min(1000, parseInt(i.value, 10) || 900)); i.value = v; await setPref(i.dataset.num, v, { silent: true }); }),

@@ -1,7 +1,8 @@
 // CINEVAULT – Einstieg: Laden, Erststart-Import, Router, globale Ereignisse
 import * as repo from './core/repo.js';
 import { ownership } from './core/status.js';
-import { pendingWorks, startEnrichment } from './services/enrich.js';
+import { pendingWorks, startEnrichment, refreshRatings, ratingsStale, job as enrichJob } from './services/enrich.js';
+import * as omdbSvc from './services/omdb.js';
 import * as tmdbSvc from './services/tmdb.js';
 import { pref } from './core/prefs.js';
 import { APP_VERSION, nowISO } from './core/util.js';
@@ -257,6 +258,16 @@ async function seedRatingsOnce() {
   } catch { /* beim nächsten Start erneut */ }
 }
 
+function autoRatings(tries = 0) {
+  setTimeout(() => {
+    try {
+      if (!omdbSvc.hasKey() || !navigator.onLine || omdbSvc.quota().remaining <= 0) return;
+      if (enrichJob.running) { if (tries < 60) autoRatings(tries + 1); return; } // erst den TMDB-Abgleich abwarten
+      if ([...repo.state.works.values()].some(w => ratingsStale(w))) refreshRatings();
+    } catch { /* */ }
+  }, tries ? 10000 : 7000);
+}
+
 async function boot() {
   const splash = document.getElementById('splash');
   try {
@@ -273,6 +284,8 @@ async function boot() {
     if (!sharedMode) await seedRatingsOnce();
     // Fehlen noch Cover/Filmdaten und ist ein TMDB-Schlüssel da, automatisch weiterladen (z. B. nach Backup-Import)
     if (!sharedMode) setTimeout(() => { try { if (tmdbSvc.hasKey() && navigator.onLine && pendingWorks().length) startEnrichment(); } catch { /* */ } }, 4000);
+    // Danach fehlende/veraltete Bewertungen (IMDb, RT, Metacritic) über OMDb nachladen – Tageslimit wird beachtet
+    if (!sharedMode) autoRatings();
     window.addEventListener('hashchange', () => {
       if (document.body.classList.contains('shared-mode') && !location.hash.startsWith('#/shared')) { location.reload(); return; }
       renderRoute();

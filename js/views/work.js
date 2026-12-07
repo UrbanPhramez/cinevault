@@ -2,7 +2,7 @@
 import { html, render as paint, on, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
 import { topbar, cover, tmdbImg, formatBadges, avatar, statusLine, openSheet, toast, confirmDialog, notice, empty, hydrateImages, statusPill, formatPills, portrait, ratingStars } from '../ui/components.js';
-import { state, idx, commit, touchWork, personalRating, setPersonalRating, addWatch, deleteWatch, imdbRating } from '../core/repo.js';
+import { state, idx, commit, touchWork, personalRating, setPersonalRating, addWatch, deleteWatch, imdbRating, ratingOf } from '../core/repo.js';
 import { ownership, seasonStatus } from '../core/status.js';
 import { CREW_JOBS, WORK_TYPES, FORMATS, EDITION_TYPES, CREW_GROUPS, groupOfJob, editionTitle, seasonsLabel, UPGRADE_STATUS, UHD_AVAILABILITY, isSeriesType } from '../core/model.js';
 import { fmtRuntime, fmtNumber, fmtDate, fmtDateLong, countryName, languageName, fmtMoney, todayISO, uid, nowISO, fmtWatchDate } from '../core/util.js';
@@ -169,6 +169,7 @@ export function render(root, { id }, query = {}) {
   }
   const o = ownership(w.id);
   const imdb = imdbRating(w.id);
+  const rt = ratingOf(w.id, 'rt'), mc = ratingOf(w.id, 'metacritic');
   const pr = personalRating(w.id);
   const trailer = (w.trailers || [])[0];
   const meta = [w.year, (w.countries || []).slice(0, 2).map(c => (c === 'US' ? 'USA' : c === 'GB' ? 'UK' : countryName(c))).join(', ') || null, w.runtime ? `${w.runtime} Min.` : null].filter(Boolean);
@@ -184,7 +185,11 @@ export function render(root, { id }, query = {}) {
         <h1 class="detail__title">${w.title}</h1>
         ${w.originalTitle && w.originalTitle !== w.title ? html`<div class="detail__orig">${w.originalTitle}</div>` : ''}
         <div class="detail__meta">${meta.join('  ·  ')}${w.fsk ? html`<span class="fsk">${w.fsk}</span>` : ''}</div>
-        ${imdb?.value != null ? html`<div style="margin-top:10px"><span class="pill pill-solid-gold">IMDb ${fmtNumber(imdb.value, 1)}</span></div>` : ''}
+        ${imdb?.value != null || rt?.value != null || mc?.value != null ? html`<div class="pills" style="margin-top:10px">
+          ${imdb?.value != null ? html`<span class="pill pill-solid-gold" title="${imdb.votes ? fmtNumber(imdb.votes) + ' Stimmen' : ''}">IMDb ${fmtNumber(imdb.value, 1)}</span>` : ''}
+          ${rt?.value != null ? html`<span class="pill" title="Rotten Tomatoes (Tomatometer)">RT ${rt.value} %</span>` : ''}
+          ${mc?.value != null ? html`<span class="pill ${mc.value >= 61 ? 'pill-ok' : mc.value >= 40 ? 'pill-warn' : 'pill-bad'}" title="Metacritic (Metascore)">MC ${mc.value}</span>` : ''}
+        </div>` : ''}
       </div>
     </div>
     <div class="detail__body">
@@ -224,7 +229,12 @@ export function render(root, { id }, query = {}) {
         <button class="card-block" data-action="rate" style="display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left">
           ${ratingStars(pr)}<span class="t-caption">${pr != null ? `${pr} / 10` : 'Noch offen'}</span>
         </button>
-        <p class="hint" style="margin-top:8px">${imdb?.value != null ? `IMDb ${fmtNumber(imdb.value, 1)}${imdb.votes ? ` · ${fmtNumber(imdb.votes)} Stimmen` : ''} · Stand ${fmtDate(imdb.fetchedAt)} (getrennt von deiner Bewertung)` : imdb ? 'Keine IMDb-Bewertung verfügbar.' : !w.imdbId ? 'IMDb-Bewertung: keine IMDb-ID bekannt.' : omdb.hasKey() ? 'IMDb-Bewertung noch nicht abgerufen.' : 'IMDb-Bewertung: OMDb-Schlüssel in den Einstellungen hinterlegen.'}</p>
+        ${imdb?.fetchedAt ? html`<dl class="kv ratings-kv" style="margin-top:12px">
+          <dt>IMDb</dt><dd>${imdb.value != null ? html`<strong>${fmtNumber(imdb.value, 1)}</strong> / 10${imdb.votes ? html` · ${fmtNumber(imdb.votes)} Stimmen` : ''}` : '–'}</dd>
+          <dt>Rotten Tomatoes</dt><dd>${rt?.value != null ? html`<strong>${rt.value} %</strong> Tomatometer` : '–'}</dd>
+          <dt>Metacritic</dt><dd>${mc?.value != null ? html`<strong>${mc.value}</strong> / 100 Metascore` : '–'}</dd>
+        </dl><p class="hint" style="margin-top:6px">Stand ${fmtDate(imdb.fetchedAt)} · über OMDb, zugeordnet per IMDb-ID ${w.imdbId} · getrennt von deiner Bewertung</p>`
+        : html`<p class="hint" style="margin-top:8px">${!w.imdbId ? 'IMDb, Rotten Tomatoes, Metacritic: keine IMDb-ID bekannt – erst mit TMDB verknüpfen.' : omdb.hasKey() ? 'IMDb, Rotten Tomatoes und Metacritic werden automatisch abgerufen.' : 'IMDb, Rotten Tomatoes, Metacritic: OMDb-Schlüssel in den Einstellungen hinterlegen.'}</p>`}
       </div>
 
       ${seasonsBlock(w)}
@@ -239,10 +249,10 @@ export function render(root, { id }, query = {}) {
         <div class="group">
           ${w.tmdbId ? html`<button class="cell" data-action="refresh"><span class="cell__icon">${icon('refresh', 18)}</span><span class="cell__main"><span class="cell__title">Metadaten aktualisieren</span><div class="cell__sub">${w.enrich?.updatedAt ? `Zuletzt ${fmtDate(w.enrich.updatedAt)}` : ''}</div></span></button>`
             : html`<button class="cell" data-action="link-tmdb"><span class="cell__icon">${icon('link', 18)}</span><span class="cell__main"><span class="cell__title">Mit TMDB verknüpfen</span><div class="cell__sub">Cover, Besetzung und Daten übernehmen</div></span></button>`}
-          ${w.imdbId ? html`<button class="cell" data-action="refresh-rating"><span class="cell__icon">${icon('star', 18)}</span><span class="cell__main"><span class="cell__title">IMDb-Bewertung aktualisieren</span><div class="cell__sub">über OMDb</div></span></button>` : ''}
+          ${w.imdbId ? html`<button class="cell" data-action="refresh-rating"><span class="cell__icon">${icon('star', 18)}</span><span class="cell__main"><span class="cell__title">Bewertungen aktualisieren</span><div class="cell__sub">IMDb, Rotten Tomatoes, Metacritic – über OMDb</div></span></button>` : ''}
           <button class="cell" data-action="edit"><span class="cell__icon">${icon('edit', 18)}</span><span class="cell__main cell__title">Filmdaten bearbeiten</span></button>
         </div>
-        ${w.tmdbId ? html`<p class="legal" style="margin-top:14px">Filmdaten und Bilder: The Movie Database (TMDB).${imdb?.via ? ' IMDb-Bewertung über OMDb.' : ''}</p>` : ''}
+        ${w.tmdbId ? html`<p class="legal" style="margin-top:14px">Filmdaten und Bilder: The Movie Database (TMDB).${imdb?.via ? ' IMDb-, Rotten-Tomatoes- und Metacritic-Werte über OMDb.' : ''}</p>` : ''}
       </div>
     </div>
   </div>`);
@@ -295,7 +305,7 @@ export function render(root, { id }, query = {}) {
     on(root, 'click', '[data-action=refresh-rating]', async () => {
       if (!omdb.hasKey()) { toast('Bitte zuerst einen OMDb-Schlüssel hinterlegen.', { tone: 'warn' }); return; }
       await refreshRatings({ maxAgeDays: 0, workIds: [id] });
-      toast('IMDb-Bewertung aktualisiert.');
+      toast('Bewertungen aktualisiert (IMDb, Rotten Tomatoes, Metacritic).');
     }),
   ];
   return () => offs.forEach(f => f());

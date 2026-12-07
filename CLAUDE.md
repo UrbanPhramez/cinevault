@@ -21,7 +21,15 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.4.3, 07.12.2026)
+## Projektstand (Version 1.5.0, 07.12.2026)
+
+### Neu in 1.5.0 – OMDb
+- `omdb.ratingsById(imdbId)`: eine Anfrage → `imdb {value, votes}`, `rt {value %}` (Ratings „Rotten Tomatoes“), `metacritic {value}` (Metascore bzw. Ratings „Metacritic“). „N/A“ → null. Format am 07.12.2026 mit echtem Schlüssel geprüft (Gladiator: 8.5 / 1.886.962 / 80 % / 67).
+- `enrich.ratingOps`: drei Datensätze `ratings` (`<workId>|imdb|rt|metacritic`, `via: 'OMDb'`, `fetchedAt`, `imdbId`). „Nicht gefunden“ wird als null gespeichert (kein erneuter Abruf vor Ablauf).
+- `ratingsStale(w)`: abrufen, wenn nie geholt, RT/Metacritic-Datensatz fehlt (Altbestand), IMDb-ID geändert oder älter als `ratingMaxAgeDays` (30). `refreshRatings()` priorisiert Bestand → Wünsche → Rest, stoppt bei `quota().remaining <= 0` (Tageszähler pro Kalendertag, `omdbDailyLimit` 900, max. 1.000).
+- Automatik: Schlüssel speichern → `testKey` (1 Anfrage) → `refreshRatings()`. App-Start: `autoRatings()` wartet einen laufenden TMDB-Abgleich ab und lädt dann veraltete Werte.
+- Anzeige: Filmseite (Pills IMDb/RT/MC, Liste mit Stimmen, Stand, IMDb-ID), Sortierungen `imdbVotes`, `rt`, `metacritic`. Schlüssel nie im Quellcode; Backups enthalten ihn nur auf ausdrücklichen Wunsch.
+
 
 ### Neu in 1.4.3
 - Rückmeldung „Cover werden nicht angezeigt“ (Screenshots: Chrome am Mac, frischer Bestand, kein TMDB-Schlüssel → Startliste ohne Poster). Cover kommen ausschließlich über den TMDB-Abgleich bzw. per Backup vom iPhone.

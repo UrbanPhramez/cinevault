@@ -16,6 +16,10 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.5**:
+  - **OMDb komplett:** IMDb-Bewertung mit Stimmenzahl, Rotten Tomatoes (Tomatometer) und Metacritic (Metascore) – alles aus einer Anfrage pro Titel, eindeutig zugeordnet über die IMDb-ID aus TMDB. Anzeige auf der Filmseite, Sortierung der Sammlung nach allen drei Werten.
+  - Eigener OMDb-Schlüssel in den Einstellungen (nur lokal gespeichert). Nach dem Eintragen wird er geprüft und die Bewertungen werden automatisch geladen; beim App-Start lädt CINEVAULT fehlende oder veraltete Werte selbst nach.
+  - Zwischenspeicher: erneuter Abruf erst nach 30 Tagen (oder wenn sich die IMDb-ID ändert). Tageslimit: Sicherheitsgrenze 900 von 1.000 kostenlosen Anfragen, einstellbar; eigene Filme zuerst, dann Wünsche.
 - **Neu in 1.4.3**:
   - Nach dem Eintragen des TMDB-Schlüssels prüft CINEVAULT ihn sofort und lädt Cover und Filmdaten automatisch. Fehlen beim Start noch Daten (z. B. nach einem Backup-Import), lädt die App sie selbstständig weiter.
 - **Neu in 1.4.2**:
