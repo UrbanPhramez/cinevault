@@ -16,6 +16,9 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.6**:
+  - **Käufe importieren (JSON):** Rechnungen an Claude schicken → JSON-Datei → in CINEVAULT einlesen (Mehr → Daten, + → Käufe importieren, am Computer per Ziehen ins Fenster). Vorschau mit Häkchen; Kaufdatum, Preis, Händler, Bestell-/Rechnungsnummer, Edition und EAN werden eingetragen, Boxen werden Boxsets, Unbekanntes wird neu angelegt. Erneutes Einlesen ist unschädlich. Format: `docs/KAEUFE-JSON.md`.
+  - Wiederherstellen: Abbrechen der Rückfrage wird gemeldet; die Erfolgsmeldung nennt das Datum des eingelesenen Backups.
 - **Neu in 1.5**:
   - **OMDb komplett:** IMDb-Bewertung mit Stimmenzahl, Rotten Tomatoes (Tomatometer) und Metacritic (Metascore) – alles aus einer Anfrage pro Titel, eindeutig zugeordnet über die IMDb-ID aus TMDB. Anzeige auf der Filmseite, Sortierung der Sammlung nach allen drei Werten.
   - Eigener OMDb-Schlüssel in den Einstellungen (nur lokal gespeichert). Nach dem Eintragen wird er geprüft und die Bewertungen werden automatisch geladen; beim App-Start lädt CINEVAULT fehlende oder veraltete Werte selbst nach.

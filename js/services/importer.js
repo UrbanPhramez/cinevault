@@ -224,6 +224,7 @@ export function parseJson(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return { error: 'Die JSON-Datei ist ungültig: ' + e.message }; }
   if (data && data.app === 'CINEVAULT' && data.kind === 'backup') return { backup: data };
+  if (data && data.app === 'CINEVAULT' && data.kind === 'purchases') return { purchases: data };
   const list = Array.isArray(data) ? data : Array.isArray(data?.movies) ? data.movies : Array.isArray(data?.films) ? data.films : Array.isArray(data?.items) ? data.items : null;
   if (!list) return { error: 'Unbekannte JSON-Struktur. Erwartet wird eine Liste von Filmen oder ein CINEVAULT-Backup.' };
   const rows = [], notes = [];

@@ -21,7 +21,16 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.5.0, 07.12.2026)
+## Projektstand (Version 1.6.0, 07.12.2026)
+
+### Neu in 1.6.0 – Käufe-Import
+- `js/services/purchases.js`: `parsePurchaseFile` (Format `docs/KAEUFE-JSON.md`, `kind: 'purchases'`), `planPurchases` (Vorschau: update | box | new | otherFormat | extra | done), `applyPurchases`. Kaufdaten am Exemplar (`inventory`: purchaseDate, price, retailer, notes, `importRef` = Kauf-ID). Boxen → Boxset mit Inventar; Einzel-Editionen werden hineinverschoben, deren altes Inventar gelöscht. Neueste Käufe zuerst; Editionen mit fremdem `importRef` werden nicht überschrieben (→ „Zweites Exemplar?“). Neue Titel per TMDB (`pickMatch`) oder manuell.
+- `js/views/purchase-import.js`: Sheet (Datei, Text einfügen, Ablagefläche), Vorschau mit Häkchen, Sicherheitskopie vor dem Übernehmen; `installDropHandler()` für JSON-Dateien im ganzen Fenster (Backups → Hinweis).
+- Einstiege: Daten („Käufe importieren (JSON)“), Hinzufügen-Menü, „Sammlung importieren“ erkennt Kaufdateien.
+- Arbeitsablauf mit dem Nutzer: Rechnungen (PDF) im Chat → Claude erzeugt `cinevault-kaeufe-*.json` mit den Titeln aus der Sammlung (+ Originaltitel), stabilen IDs `shop-bestellnummer-position`, Titel außerhalb der Sammlung bzw. mit unklarem Format mit `confirm: "ask"`.
+- Erste Datei: 10 medimops-Rechnungen (26.07.–02.12.2026), 49 Käufe, 323,14 €.
+- Desktop-Übernahme geprüft (zwei Browser, echte Oberfläche, Backup als Datei): vollständig. Abbrechen der Ersetzen-Rückfrage übernahm bisher still nichts → jetzt Meldung.
+
 
 ### Neu in 1.5.0 – OMDb
 - `omdb.ratingsById(imdbId)`: eine Anfrage → `imdb {value, votes}`, `rt {value %}` (Ratings „Rotten Tomatoes“), `metacritic {value}` (Metascore bzw. Ratings „Metacritic“). „N/A“ → null. Format am 07.12.2026 mit echtem Schlüssel geprüft (Gladiator: 8.5 / 1.886.962 / 80 % / 67).

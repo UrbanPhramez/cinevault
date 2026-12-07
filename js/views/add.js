@@ -18,6 +18,7 @@ import { openWorkEditor } from './work-editor.js';
 import { go } from '../app.js';
 import { openWishEditor } from './wishlist.js';
 import { openFindToEdit } from './finder.js';
+import { openPurchaseImport } from './purchase-import.js';
 
 export const keepOnChange = true;
 let mode = 'online';
@@ -446,8 +447,9 @@ export function openAddMenu(target = '') {
       <a class="cell" href="#/add?mode=imdb${t}"><span class="cell__icon">${icon('link', 18)}</span><span class="cell__main"><span class="cell__title">IMDb-Link einfügen</span></span>${icon('chevronRight', 18)}</a>
       <a class="cell" href="#/add?mode=manual${t}"><span class="cell__icon">${icon('edit', 18)}</span><span class="cell__main"><span class="cell__title">Manuell anlegen</span><div class="cell__sub">Ohne Internet</div></span>${icon('chevronRight', 18)}</a>
       ${target === 'wish' ? '' : html`<button class="cell" data-action="find-edit"><span class="cell__icon">${icon('camera', 18)}</span><span class="cell__main"><span class="cell__title">Erfassten Film bearbeiten</span><div class="cell__sub">Per Cover-Foto, Barcode oder Titel finden</div></span>${icon('chevronRight', 18)}</button>`}
+      ${target === 'wish' ? '' : html`<button class="cell" data-action="purchases"><span class="cell__icon">${icon('cart', 18)}</span><span class="cell__main"><span class="cell__title">Käufe importieren</span><div class="cell__sub">JSON aus deinen Rechnungen – Preis, Datum, Händler</div></span>${icon('chevronRight', 18)}</button>`}
       ${target === 'wish' ? '' : html`<a class="cell" href="#/data"><span class="cell__icon">${icon('upload', 18)}</span><span class="cell__main"><span class="cell__title">Liste importieren</span><div class="cell__sub">TXT, CSV, JSON oder Backup</div></span>${icon('chevronRight', 18)}</a>`}
     </div>`,
-    onMount(el, close) { on(el, 'click', 'a', () => close()); on(el, 'click', '[data-action=find-edit]', () => { close(); openFindToEdit('photo'); }); },
+    onMount(el, close) { on(el, 'click', 'a', () => close()); on(el, 'click', '[data-action=find-edit]', () => { close(); openFindToEdit('photo'); }); on(el, 'click', '[data-action=purchases]', () => { close(); openPurchaseImport(); }); },
   });
 }

@@ -6,10 +6,11 @@ import { state, idx, meta, commit, changesSinceBackup, load, USER_STORES } from 
 import * as db from '../core/db.js';
 import { ownership, collectionWorks } from '../core/status.js';
 import { parseFile, planImport, buildImportOps } from '../services/importer.js';
+import { openPurchaseImport } from './purchase-import.js';
 import { exportBackup, exportCsv, exportTxt, validateBackup, restore, listSnapshots, restoreSnapshot, backupAgeDays, separateOrigin } from '../services/backup.js';
 import { imageCacheInfo, clearImageCache } from '../services/images.js';
 import { FORMATS, WORK_TYPES } from '../core/model.js';
-import { fmtNumber, fmtDateTime, fmtDate, fold, sortKey, compareText } from '../core/util.js';
+import { fmtNumber, fmtDateTime, fmtDate, fold, sortKey, compareText }  from '../core/util.js';
 import { renderRoute, go } from '../app.js';
 
 const cellBtn = (action, ic, title, sub = '', danger = false) => html`<button class="cell" data-action="${action}"><span class="cell__icon" ${raw(danger ? 'style="color:var(--err)"' : '')}>${icon(ic, 18)}</span><span class="cell__main"><span class="cell__title" ${raw(danger ? 'style="color:var(--err)"' : '')}>${title}</span>${sub ? html`<div class="cell__sub">${sub}</div>` : ''}</span>${icon('chevronRight', 18)}</button>`;
@@ -36,6 +37,7 @@ export function render(root) {
     </div>
     <div class="group-title t-label">Import</div>
     <div class="group">
+      ${cellBtn('purchases', 'cart', 'Käufe importieren (JSON)', 'Aus Rechnungen: Kaufdatum, Preis, Händler, Edition, Boxsets – mit Vorschau')}
       ${cellBtn('import', 'upload', 'Sammlung importieren', 'TXT, CSV, JSON oder CINEVAULT-Backup · mit Importvorschau & Duplikaterkennung')}
       ${cellBtn('seed', 'film', 'Ursprüngliche Sammlungsliste importieren', 'Die mitgelieferte Liste erneut prüfen – vorhandene Einträge werden erkannt')}
     </div>
@@ -60,6 +62,7 @@ export function render(root) {
     on(root, 'click', '[data-action=backup-options]', () => backupOptions()),
     on(root, 'click', '[data-action=restore]', () => pickFile('.json,application/json', restoreFlow)),
     on(root, 'click', '[data-action=snapshots]', () => snapshotsSheet()),
+    on(root, 'click', '[data-action=purchases]', () => openPurchaseImport()),
     on(root, 'click', '[data-action=import]', () => pickFile('.txt,.csv,.tsv,.json,text/plain,text/csv,application/json', importFlow)),
     on(root, 'click', '[data-action=seed]', async () => {
       try { const r = await fetch('data/filmsammlung.txt'); importFlow({ name: 'filmsammlung.txt' }, await r.text()); }
@@ -127,7 +130,7 @@ async function restoreFlow(file, text) {
         let mode = b.dataset.mode;
         if (mode === 'merge' && separateOrigin(obj)) {
           const r = await confirmDialog({ title: 'Gleiche Filme, zwei Startlisten', text: 'Dieses Gerät hat die Filmliste beim ersten Start selbst angelegt. Beim Zusammenführen stünde jeder Film doppelt da. Ersetze den Bestand dieses Geräts deshalb einmalig durch das Backup – danach funktioniert das Zusammenführen zwischen den Geräten (inklusive Löschen). Dein TMDB-Schlüssel bleibt erhalten.', confirm: 'Durch Backup ersetzen', danger: true });
-          if (!r) return;
+          if (!r) { toast('Abgebrochen – es wurde nichts übernommen.', { tone: 'warn', duration: 5000 }); return; }
           mode = 'replace';
         } else if (mode === 'replace') {
           const r = await confirmDialog({ title: 'Alle Daten ersetzen?', text: 'Zur Bestätigung bitte ERSETZEN eingeben.', confirm: 'Ersetzen', danger: true, input: { placeholder: 'ERSETZEN', mustEqual: 'ERSETZEN' } });
@@ -137,7 +140,9 @@ async function restoreFlow(file, text) {
         try {
           const res = await restore(obj, mode);
           close();
-          toast(mode === 'replace' ? 'Backup vollständig wiederhergestellt.' : `Zusammengeführt: ${res.added} neu, ${res.updated} aktualisiert, ${res.deleted} gelöscht.`, { check: true, duration: 5000 });
+          toast(mode === 'replace'
+            ? `Backup vom ${fmtDateTime(obj.createdAt)} übernommen: ${fmtNumber(state.works.size)} Titel, ${fmtNumber(state.editions.size)} Editionen.`
+            : `Zusammengeführt (Backup vom ${fmtDateTime(obj.createdAt)}): ${res.added} neu, ${res.updated} aktualisiert, ${res.deleted} gelöscht${res.updated + res.added === 0 ? ' – das Backup enthielt keine neueren Änderungen als dieses Gerät' : ''}.`, { check: true, duration: 8000 });
           go('/', { replace: true });
         } catch (err) { toast(err.message, { tone: 'err' }); b.disabled = false; b.textContent = 'Erneut versuchen'; }
       });
@@ -165,6 +170,7 @@ function importFlow(file, text) {
   const parsed = parseFile(file.name, text);
   if (parsed.error) { toast(parsed.error, { tone: 'err' }); return; }
   if (parsed.backup) { restoreFlow(file, text); return; }
+  if (parsed.purchases) { openPurchaseImport(text, file?.name || ''); return; }
   const plan = planImport(parsed, { works: state.works.values(), editionsOf: id => idx.editionsByWork.get(id) || [] });
   const s = plan.summary;
   openSheet({

@@ -252,3 +252,11 @@ Gut zu wissen:
 - Der kostenlose Schlüssel erlaubt 1.000 Anfragen am Tag; CINEVAULT hört vorsichtshalber bei 900 auf (einstellbar) und macht am nächsten Tag weiter.
 - Nicht jeder Titel hat alle drei Werte – vor allem Serien und deutsche Filme haben oft keinen Rotten-Tomatoes- oder Metacritic-Wert. Dann steht dort „–“.
 - Der Schlüssel bleibt nur auf deinem Gerät. Am Computer trägst du ihn dort noch einmal ein.
+
+## 14. Käufe aus Rechnungen übernehmen (Version 1.6)
+1. Schick Claude deine Rechnungen (PDF) – du bekommst eine Datei `cinevault-kaeufe-….json` zurück.
+2. In CINEVAULT: **+ → Käufe importieren** oder **Mehr → Daten → Käufe importieren (JSON)** → **Datei wählen**. Am Computer kannst du die Datei auch einfach ins CINEVAULT-Fenster ziehen. Am iPhone liegt sie nach dem Sichern in der Dateien-App.
+3. Die Vorschau zeigt jeden Kauf mit Zuordnung: **Wird ergänzt** (Kaufdatum, Preis, Händler, Edition), **Neues Boxset**, **Neu in der Sammlung**, **Zweites Exemplar?**. Nicht angehakt sind Titel, die nicht in deiner Liste standen, und ältere Doppelkäufe – hake sie an, wenn sie dazugehören.
+4. **Übernehmen** tippen. Vorher legt CINEVAULT automatisch eine Sicherheitskopie an (Daten → Sicherheitskopien).
+
+Dieselbe Datei nochmal einzulesen schadet nicht – bereits Übernommenes wird erkannt und übersprungen. Das Dateiformat steht in `docs/KAEUFE-JSON.md`.

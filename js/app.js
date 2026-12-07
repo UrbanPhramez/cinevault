@@ -1,6 +1,7 @@
 // CINEVAULT – Einstieg: Laden, Erststart-Import, Router, globale Ereignisse
 import * as repo from './core/repo.js';
 import { ownership } from './core/status.js';
+import { installDropHandler } from './views/purchase-import.js';
 import { pendingWorks, startEnrichment, refreshRatings, ratingsStale, job as enrichJob } from './services/enrich.js';
 import * as omdbSvc from './services/omdb.js';
 import * as tmdbSvc from './services/tmdb.js';
@@ -282,6 +283,7 @@ async function boot() {
       try { await navigator.storage?.persist?.(); } catch { /* optional */ }
     }
     if (!sharedMode) await seedRatingsOnce();
+    if (!sharedMode) installDropHandler();
     // Fehlen noch Cover/Filmdaten und ist ein TMDB-Schlüssel da, automatisch weiterladen (z. B. nach Backup-Import)
     if (!sharedMode) setTimeout(() => { try { if (tmdbSvc.hasKey() && navigator.onLine && pendingWorks().length) startEnrichment(); } catch { /* */ } }, 4000);
     // Danach fehlende/veraltete Bewertungen (IMDb, RT, Metacritic) über OMDb nachladen – Tageslimit wird beachtet
