@@ -9,13 +9,15 @@ import { blobToDataUrl, dataUrlToBlob } from './images.js';
 
 export const BACKUP_FORMAT = 1;
 const SECRET_KEYS = ['tmdbKey', 'omdbKey'];
+// Geräteeigene Einstellungen des Abgleichs: nie in Backups, nie aus Backups übernehmen
+const DEVICE_KEYS = ['syncRepo', 'syncToken', 'syncAuto'];
 const VOLATILE_SETTINGS = ['omdbUsage'];
 
 export async function buildBackup({ includeImages = true, includeKeys = false } = {}) {
   const data = {};
   for (const s of USER_STORES) data[s] = [...state[s].values()];
   data.settings = Object.entries(settings)
-    .filter(([k]) => !VOLATILE_SETTINGS.includes(k) && (includeKeys || !SECRET_KEYS.includes(k)))
+    .filter(([k]) => !VOLATILE_SETTINGS.includes(k) && !DEVICE_KEYS.includes(k) && (includeKeys || !SECRET_KEYS.includes(k)))
     .map(([key, value]) => ({ key, value }));
   data.meta = Object.entries(meta).filter(([k]) => ['importReview', 'seedImported'].includes(k)).map(([key, value]) => ({ key, value }));
   data.tombstones = Object.entries(tombstones()).map(([key, at]) => ({ key, at }));
@@ -94,10 +96,10 @@ export async function listSnapshots() {
 /**
  * Wiederherstellen. mode: 'replace' (vollständig ersetzen) | 'merge' (zusammenführen, neuere Änderung gewinnt)
  */
-export async function restore(obj, mode = 'merge') {
+export async function restore(obj, mode = 'merge', { takeSnapshot = true, reason = 'restore' } = {}) {
   const v = validateBackup(obj);
   if (!v.ok) throw new Error(v.errors.join(' '));
-  await snapshot(mode === 'replace' ? 'Vor Wiederherstellung (ersetzen)' : 'Vor Wiederherstellung (zusammenführen)');
+  if (takeSnapshot) await snapshot(mode === 'replace' ? 'Vor Wiederherstellung (ersetzen)' : 'Vor Wiederherstellung (zusammenführen)');
   const ops = [];
   if (mode === 'replace') {
     for (const s of [...USER_STORES, 'images']) ops.push({ store: s, clear: true });
@@ -150,6 +152,7 @@ export async function restore(obj, mode = 'merge') {
   if (mode === 'merge') for (const s of ['editions', 'boxsets']) for (const r of state[s].values()) if (r.coverImageId && !final[s].has(r.id)) ops.push({ store: 'images', del: r.coverImageId });
   for (const st of obj.data.settings || []) {
     if (SECRET_KEYS.includes(st.key) && !obj.includesApiKeys) continue;
+    if (DEVICE_KEYS.includes(st.key)) continue;
     if (mode === 'merge' && settings[st.key] !== undefined && !['tmdbKey', 'omdbKey'].includes(st.key)) continue;
     ops.push({ store: 'settings', put: st });
   }
@@ -157,7 +160,7 @@ export async function restore(obj, mode = 'merge') {
   ops.push({ store: 'meta', put: { key: 'seedImported', value: true } });
   await db.write(ops);
   await load();
-  await commit([], { reason: 'restore' });
+  await commit([], { reason });
   return { added, updated, kept, deleted };
 }
 

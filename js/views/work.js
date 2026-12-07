@@ -7,6 +7,7 @@ import { ownership, seasonStatus } from '../core/status.js';
 import { CREW_JOBS, WORK_TYPES, FORMATS, EDITION_TYPES, CREW_GROUPS, groupOfJob, editionTitle, seasonsLabel, UPGRADE_STATUS, UHD_AVAILABILITY, isSeriesType } from '../core/model.js';
 import { fmtRuntime, fmtNumber, fmtDate, fmtDateLong, countryName, languageName, fmtMoney, todayISO, uid, nowISO, fmtWatchDate } from '../core/util.js';
 import * as tmdb from '../services/tmdb.js';
+import { purchaseInfo } from '../services/purchases.js';
 import * as omdb from '../services/omdb.js';
 import { applyMatch, refreshRatings } from '../services/enrich.js';
 import { openEditionEditor } from './edition-editor.js';
@@ -34,6 +35,17 @@ function crewBlock(workId) {
     <button class="link" data-action="full-cast" style="margin-top:10px">${icon('wiki', 16)} Alle Mitwirkenden mit Wikipedia-Links</button>`;
 }
 
+/** Kaufangaben deutlich: Datum, Händler, Preis, Bestell- und Rechnungsnummer. */
+function purchaseBlock(inv, box) {
+  const p = purchaseInfo(inv);
+  if (!p) return html`<div class="purchase-box purchase-box--empty">${icon('cart', 16)}<span>Keine Kaufangaben – über „Edition bearbeiten“ oder <strong>+ → Käufe importieren</strong> eintragen.</span></div>`;
+  return html`<div class="purchase-box">
+    <div class="purchase-box__head"><span class="t-label">${box ? 'Gekauft als Boxset' : 'Gekauft'}</span>${p.price != null ? html`<span class="purchase-box__price">${fmtMoney(p.price)}</span>` : ''}</div>
+    <div class="purchase-box__main">${p.date ? html`am <strong>${fmtDate(p.date)}</strong>` : 'Datum unbekannt'}${p.shop ? html` bei <strong>${p.shop}</strong>` : ''}${p.used ? html` · ${p.used}` : ''}</div>
+    ${p.orderNumber || p.invoiceNumber ? html`<div class="purchase-box__meta">${[p.orderNumber && `Bestellung ${p.orderNumber}`, p.invoiceNumber && `Rechnung ${p.invoiceNumber}${p.invoiceDate ? ` vom ${fmtDate(p.invoiceDate)}` : ''}`].filter(Boolean).join(' · ')}</div>` : ''}
+  </div>`;
+}
+
 function editionsBlock(w) {
   const eds = idx.editionsByWork.get(w.id) || [];
   if (!eds.length) return html`<p class="t-muted t-small">Keine physische Edition erfasst.</p>`;
@@ -48,7 +60,6 @@ function editionsBlock(w) {
       box ? ['Boxset', box.title] : null,
       inv?.location ? ['Aufbewahrung', inv.location] : null,
       ['Gesehen', w.personal?.watched ? (lastSeen ? `Zuletzt ${fmtWatchDate(lastSeen)}` : 'Ja') : 'Noch nicht gesehen'],
-      inv?.purchaseDate || (!box && inv?.price != null) ? ['Kauf', [inv.purchaseDate ? fmtDate(inv.purchaseDate) : null, !box && inv?.price != null ? fmtMoney(inv.price) : null, inv.retailer || null].filter(Boolean).join(' · ')] : null,
       tech.length ? ['Bild & Ton', tech.join(' · ')] : null,
       e.ean ? ['EAN', e.ean] : null,
     ].filter(Boolean);
@@ -58,6 +69,7 @@ function editionsBlock(w) {
           <div class="pills">${formatPills([e.format])}${(e.types || []).filter(t => !['standard', 'complete'].includes(t)).slice(0, 2).map(t => html`<span class="pill">${EDITION_TYPES[t]}</span>`)}</div>
           <div class="t-head" style="margin:10px 0 10px">${editionTitle(e)}</div>
           <dl class="kv-rows">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl>
+          ${purchaseBlock(inv, box)}
         </div>
         ${e.coverImageId ? html`<div style="width:64px;flex:none"><div class="cover"><img data-user-img="${e.coverImageId}" alt="Coverfoto" data-fade></div></div>` : ''}
       </div>

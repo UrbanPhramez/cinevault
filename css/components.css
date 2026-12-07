@@ -445,3 +445,26 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--gold-2); }
 .purchase-row { gap: 12px; }
 .purchase-row .row__extra { color: var(--text-2); }
 .purchase-row input[type=checkbox] { accent-color: var(--gold); }
+
+/* Kaufangaben: Filmseite und Sammlungsansicht „Käufe“ */
+.purchase-box { margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--gold-line); background: linear-gradient(135deg, rgba(201,167,106,.14), rgba(201,167,106,.04)); }
+.purchase-box__head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.purchase-box__head .t-label { color: var(--gold); }
+.purchase-box__price { font-size: 22px; font-weight: 600; color: var(--gold-2); letter-spacing: -.01em; }
+.purchase-box__main { margin-top: 4px; font-size: 15px; color: var(--text); }
+.purchase-box__meta { margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+.purchase-box--empty { display: flex; gap: 8px; align-items: center; border-style: dashed; background: none; color: var(--text-3, var(--text-2)); font-size: 13px; }
+.purchase-box--empty svg { color: var(--gold); flex: none; }
+.purchase-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 18px; padding: 14px 16px; border-radius: 16px; background: var(--surface, #141414); border: 1px solid var(--line-soft); }
+.purchase-summary__n { font-size: 22px; font-weight: 600; }
+.purchase-summary__n.gold { color: var(--gold-2); }
+.purchase-month { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--gold-line); color: var(--gold); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.purchase-month span:last-child { color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.purchase-item__price { font-weight: 600; color: var(--gold-2); white-space: nowrap; font-size: 15px; }
+
+/* Abgleich */
+.sync-status { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: rgba(120,190,130,.10); color: var(--ok, #8fd19e); }
+.sync-status.err { background: rgba(210,96,86,.12); color: #E08A80; }
+.sync-status svg { flex: none; margin-top: 1px; }
+.sync-steps { margin: 10px 0 8px 18px; display: grid; gap: 8px; color: var(--text-2); }
+.sync-steps a { color: var(--gold-2); }

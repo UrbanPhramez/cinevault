@@ -54,9 +54,12 @@ export function reindex() {
     if (e.ean) push(I.editionsByEan, normalizeEanKey(e.ean), e);
   }
   for (const b of state.boxsets.values()) if (b.ean) push(I.editionsByEan, normalizeEanKey(b.ean), { boxSetId: b.id, isBoxSet: true });
+  // Gibt es (z. B. nach Zusammenführen) mehrere Exemplar-Datensätze je Edition, gewinnt der mit Kaufdaten
+  const invRank = i => (i.importRef ? 4 : 0) + (i.purchaseDate ? 2 : 0) + (i.price != null ? 1 : 0);
+  const better = (a, b) => !a || invRank(b) > invRank(a) || (invRank(b) === invRank(a) && (b.updatedAt || '') > (a.updatedAt || ''));
   for (const i of state.inventory.values()) {
-    if (i.editionId) I.inventoryByEdition.set(i.editionId, i);
-    if (i.boxSetId) I.inventoryByBoxSet.set(i.boxSetId, i);
+    if (i.editionId && better(I.inventoryByEdition.get(i.editionId), i)) I.inventoryByEdition.set(i.editionId, i);
+    if (i.boxSetId && better(I.inventoryByBoxSet.get(i.boxSetId), i)) I.inventoryByBoxSet.set(i.boxSetId, i);
   }
   for (const c of state.credits.values()) { push(I.creditsByWork, c.workId, c); push(I.creditsByPerson, c.personId, c); }
   for (const s of state.seasons.values()) push(I.seasonsByWork, s.workId, s);
@@ -238,3 +241,33 @@ export function worksList() { return [...state.works.values()]; }
 export function findWorkByTmdb(type, id) { return idx.worksByTmdbKey.get(`${type}:${id}`) || null; }
 export function findWorkByImdb(id) { return idx.worksByImdb.get(id) || null; }
 export function changesSinceBackup() { return meta.changes?.count || 0; }
+
+/**
+ * Reparatur: mehrere Exemplar-Datensätze für dieselbe Edition bzw. dasselbe Boxset zu einem zusammenführen
+ * (der mit Kaufdaten bleibt, fehlende Felder werden aus den anderen ergänzt). Rückgabe: Anzahl entfernter Doppel.
+ */
+export async function repairInventory() {
+  const groups = new Map();
+  for (const i of state.inventory.values()) {
+    const k = i.editionId ? `e|${i.editionId}` : i.boxSetId ? `b|${i.boxSetId}` : null;
+    if (!k) continue;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(i);
+  }
+  const ops = [];
+  for (const [k, list] of groups) {
+    if (list.length < 2) continue;
+    const keep = k.startsWith('e|') ? idx.inventoryByEdition.get(k.slice(2)) : idx.inventoryByBoxSet.get(k.slice(2));
+    if (!keep) continue;
+    const merged = { ...keep };
+    for (const o of list) {
+      if (o === keep) continue;
+      for (const [f, v] of Object.entries(o)) if ((merged[f] == null || merged[f] === '') && v != null && v !== '') merged[f] = v;
+      ops.push({ store: 'inventory', del: o.id });
+    }
+    merged.updatedAt = nowISO();
+    ops.push({ store: 'inventory', put: merged });
+  }
+  if (ops.length) await commit(ops, { reason: 'repair', silent: true });
+  return ops.filter(o => o.del).length;
+}

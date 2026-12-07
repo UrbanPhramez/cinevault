@@ -1,10 +1,11 @@
 // Sammlung: Cover-Raster, kompakte und detaillierte Liste; Sortierung, kombinierbare Filter, Export
 import { html, render as paint, on, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { topbar, workItem, empty, openSheet, segmented, bindSegmented, hydrateImages, toast, pageHead } from '../ui/components.js';
+import { topbar, workItem, empty, openSheet, segmented, bindSegmented, hydrateImages, toast, pageHead, cover, formatBadge } from '../ui/components.js';
 import { searchWorks, findByEan } from '../core/search.js';
 import { state } from '../core/repo.js';
 import { openEanResultSheet } from './add.js';
+import { purchaseList } from '../services/purchases.js';
 import { pref, setPref } from '../core/prefs.js';
 import { SORTS, emptyFilters, activeFilterCount, baseWorks, applyFilters, sortWorks, filterOptions } from '../core/query.js';
 import { FORMATS, WORK_TYPES } from '../core/model.js';
@@ -88,7 +89,43 @@ function worksForEan(ean) {
   return ids;
 }
 const eanEmpty = ean => `<div class="panel" style="margin:20px 0;text-align:center"><p style="margin-bottom:12px">Die Barcode-Nummer <strong>${ean}</strong> ist noch keinem Titel deiner Sammlung zugeordnet.</p><button class="btn btn-primary" data-action="ean-find">Produkt finden und zuordnen</button></div>`;
-const sortLabel = () => (collQuery.trim() ? 'Relevanz' : `${SORTS[pref('sortBy')]} ${pref('sortDir') === 'asc' ? '↑' : '↓'}`);
+/** Ansicht „Käufe“: alle Käufe nach Monat, mit Datum, Händler, Preis, Bestellnummer und Summen. */
+const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const eur = v => (v == null ? '' : `${v.toFixed(2).replace('.', ',')} €`);
+const dmy = iso => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
+function purchasesView(works) {
+  const { items, missing } = purchaseList(new Set(works.map(w => w.id)));
+  const total = items.reduce((s, x) => s + (x.price || 0), 0);
+  const priced = items.filter(x => x.price != null);
+  const groups = [];
+  for (const it of items) {
+    const key = it.date ? it.date.slice(0, 7) : 'ohne';
+    let g = groups.find(x => x.key === key);
+    if (!g) groups.push((g = { key, label: it.date ? `${MONTHS[+it.date.slice(5, 7) - 1]} ${it.date.slice(0, 4)}` : 'Ohne Kaufdatum', list: [], sum: 0 }));
+    g.list.push(it); g.sum += it.price || 0;
+  }
+  return html`
+    <div class="purchase-summary">
+      <div><div class="purchase-summary__n">${fmtNumber(items.length)}</div><div class="t-caption">Käufe</div></div>
+      <div><div class="purchase-summary__n gold">${eur(total) || '0,00 €'}</div><div class="t-caption">ausgegeben</div></div>
+      <div><div class="purchase-summary__n">${priced.length ? eur(total / priced.length) : '–'}</div><div class="t-caption">im Schnitt</div></div>
+    </div>
+    ${items.length ? groups.map(g => html`<div class="purchase-month"><span>${g.label}</span><span>${g.list.length} ${g.list.length === 1 ? 'Kauf' : 'Käufe'} · ${eur(g.sum)}</span></div>
+      <div class="rows">${g.list.map(it => html`<a class="row purchase-item" href="${it.href}">
+        ${it.work ? cover(it.work) : html`<div class="cover"></div>`}
+        <div class="row__main">
+          <div class="row__title">${it.title}</div>
+          <div class="row__sub">${[it.date ? dmy(it.date) : null, it.shop || null].filter(Boolean).join(' · ')}</div>
+          <div class="row__sub">${formatBadge(it.format)}${it.label ? html` <span>${it.label}</span>` : ''}${it.kind === 'box' ? html` <span class="t-faint">Boxset · ${it.works.length} Titel</span>` : ''}${it.used ? html` <span class="t-faint">${it.used}</span>` : ''}</div>
+          ${it.orderNumber || it.invoiceNumber ? html`<div class="row__extra">${[it.orderNumber && `Bestellung ${it.orderNumber}`, it.invoiceNumber && `Rechnung ${it.invoiceNumber}`].filter(Boolean).join(' · ')}</div>` : ''}
+        </div>
+        <div class="row__end purchase-item__price">${eur(it.price)}</div>
+      </a>`)}</div>`)
+      : html`<p class="t-muted" style="padding:24px 0;text-align:center">Noch keine Käufe erfasst. Über <strong>+ → Käufe importieren</strong> trägst du Rechnungen ein.</p>`}
+    ${missing ? html`<p class="hint" style="margin-top:18px">${fmtNumber(missing)} ${missing === 1 ? 'Edition hat' : 'Editionen haben'} noch keine Kaufangaben.</p>` : ''}`;
+}
+
+const sortLabel = () => (pref('collectionView') === 'purchases' ? 'Nach Kaufdatum' : collQuery.trim() ? 'Relevanz' : `${SORTS[pref('sortBy')]} ${pref('sortDir') === 'asc' ? '↑' : '↓'}`);
 
 export function render(root, params, query) {
   applyQuery(query);
@@ -119,10 +156,10 @@ export function render(root, params, query) {
       <span class="count-line" id="coll-count">${moviesLabel}</span>
       <div style="display:flex;align-items:center;gap:6px">
         <button class="link" data-action="sort" id="coll-sort" style="color:var(--text-2);font-weight:400;font-size:13px">${sortLabel()}</button>
-        <div style="width:120px">${segmented('view', [{ value: 'grid', icon: 'grid', aria: 'Cover-Raster' }, { value: 'compact', icon: 'list', aria: 'Kompakte Liste' }, { value: 'detailed', icon: 'rows', aria: 'Detaillierte Liste' }], view)}</div>
+        <div style="width:160px">${segmented('view', [{ value: 'grid', icon: 'grid', aria: 'Cover-Raster' }, { value: 'compact', icon: 'list', aria: 'Kompakte Liste' }, { value: 'detailed', icon: 'rows', aria: 'Detaillierte Liste' }, { value: 'purchases', icon: 'cart', aria: 'Käufe' }], view)}</div>
       </div>
     </div>
-    <div id="coll-list">${!list.length && eanQuery() ? raw(eanEmpty(eanQuery())) : list.length ? html`<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${list.slice(0, shown).map(item)}</div><div class="more-sentinel"></div>`
+    <div id="coll-list">${view === 'purchases' ? purchasesView(list) : !list.length && eanQuery() ? raw(eanEmpty(eanQuery())) : list.length ? html`<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${list.slice(0, shown).map(item)}</div><div class="more-sentinel"></div>`
       : empty({ iconName: 'filter', title: n || collQuery ? 'Keine Treffer' : 'Noch keine Filme', text: n || collQuery ? 'Für diese Auswahl gibt es keine Titel in deiner Sammlung.' : 'Füge deinen ersten Film hinzu.', action: n || collQuery ? html`<button class="btn" data-action="reset">Alles anzeigen</button>` : html`<button class="btn btn-primary" data-add-menu="">${icon('plus', 18)}Hinzufügen</button>` })}</div>
   `);
 
@@ -162,6 +199,7 @@ export function render(root, params, query) {
       collQuery = e.target.value;
       const l = currentSelection();
       const box = root.querySelector('#coll-list');
+      if (view === 'purchases') { box.innerHTML = purchasesView(l).toString(); root.querySelector('#coll-count').textContent = `${fmtNumber(l.length)} Titel`; return; }
       box.innerHTML = l.length ? `<div id="items" class="${view === 'grid' ? 'grid' : 'rows'}">${l.slice(0, 150).map(w => item(w).toString()).join('')}</div>` : eanQuery() ? eanEmpty(eanQuery()) : '<p class="t-muted" style="padding:30px 0;text-align:center">Keine Treffer in deiner Sammlung.</p>';
       root.querySelector('#coll-count').textContent = `${fmtNumber(l.length)} Titel`;
       root.querySelector('#coll-sort').textContent = sortLabel();

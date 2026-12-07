@@ -69,7 +69,12 @@ function pickEdition(work, p, it, taken) {
 }
 const invOf = e => idx.inventoryByEdition.get(e.id || e);
 function inventoryHasPurchase(edId) { const i = invOf(edId); return !!(i && (i.purchaseDate || i.price != null)); }
-function alreadyImported(id) { return [...state.inventory.values()].some(i => i.importRef === id); }
+/** Schon übernommen – und auch wirklich der sichtbare Datensatz seiner Edition bzw. seines Boxsets? */
+function alreadyImported(id) {
+  return [...state.inventory.values()].some(i => i.importRef === id && (
+    (i.editionId && state.editions.has(i.editionId) && idx.inventoryByEdition.get(i.editionId) === i) ||
+    (i.boxSetId && state.boxsets.has(i.boxSetId) && idx.inventoryByBoxSet.get(i.boxSetId) === i)));
+}
 
 const euro = v => (v == null ? '–' : `${v.toFixed(2).replace('.', ',')} €`);
 
@@ -119,7 +124,7 @@ const fmtD = iso => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)
 // ---------------------------------------------------------------- Anwenden
 function invFields(p) {
   const bits = [p.shop && `${p.shop}`, p.orderNumber && `Bestellung ${p.orderNumber}`, p.invoiceNumber && `Rechnung ${p.invoiceNumber}${p.invoiceDate ? ` vom ${fmtD(p.invoiceDate)}` : ''}`, p.condition && p.condition, p.note].filter(Boolean);
-  return { purchaseDate: p.date || '', price: Number.isFinite(p.price) ? p.price : null, retailer: p.shop || '', importRef: p.id, notes: bits.join(' · ') };
+  return { purchaseDate: p.date || '', price: Number.isFinite(p.price) ? p.price : null, retailer: p.shop || '', importRef: p.id, orderNumber: p.orderNumber || '', invoiceNumber: p.invoiceNumber || '', invoiceDate: p.invoiceDate || '', usedCondition: p.condition || '', notes: bits.join(' · ') };
 }
 function editionPatch(e, p) {
   const types = [...new Set([...(e.types || []), ...p.types])];
@@ -201,3 +206,49 @@ export const PURCHASE_EXAMPLE = {
       items: [{ title: 'Die Bourne Identität', year: 2002 }, { title: 'Die Bourne Verschwörung', year: 2004 }, { title: 'Das Bourne Ultimatum', year: 2007 }] },
   ],
 };
+
+// ---------------------------------------------------------------- Kaufübersicht
+/** Kaufangaben eines Exemplars (auch aus der Notiz älterer Importe). */
+export function purchaseInfo(inv) {
+  if (!inv) return null;
+  const n = inv.notes || '';
+  const orderNumber = inv.orderNumber || (n.match(/Bestellung\s+([\w-]+)/) || [])[1] || '';
+  const invoiceNumber = inv.invoiceNumber || (n.match(/Rechnung\s+([\w-]+)/) || [])[1] || '';
+  const invoiceDate = inv.invoiceDate || ((n.match(/Rechnung\s+[\w-]+\s+vom\s+(\d{2})\.(\d{2})\.(\d{4})/) || []).slice(1).reverse().join('-'));
+  const used = inv.usedCondition || (/gebraucht/i.test(n) ? 'gebraucht' : '');
+  if (!inv.purchaseDate && inv.price == null && !inv.retailer && !orderNumber) return null;
+  return { date: inv.purchaseDate || '', price: inv.price ?? null, shop: inv.retailer || '', orderNumber, invoiceNumber, invoiceDate, used, imported: !!inv.importRef };
+}
+
+/**
+ * Alle Käufe (Exemplare mit Kaufangaben) – Editionen und Boxsets.
+ * workIds (Set) schränkt auf diese Titel ein (z. B. aktuelle Suche/Filter der Sammlung).
+ * Rückgabe: { items: [...] neueste zuerst, missing: Anzahl Editionen/Boxsets im Bestand ohne Kaufangaben }
+ */
+export function purchaseList(workIds = null) {
+  const items = [];
+  let missing = 0;
+  const seenBox = new Set();
+  for (const e of state.editions.values()) {
+    if (workIds && !workIds.has(e.workId)) continue;
+    if (e.boxSetId) {
+      if (seenBox.has(e.boxSetId)) continue;
+      seenBox.add(e.boxSetId);
+      const b = state.boxsets.get(e.boxSetId); if (!b) continue;
+      const inv = idx.inventoryByBoxSet.get(b.id);
+      const info = purchaseInfo(inv);
+      const works = (idx.editionsByBoxSet.get(b.id) || []).map(x => state.works.get(x.workId)).filter(Boolean);
+      if (!info) { if (inv?.status !== 'sold') missing++; continue; }
+      items.push({ ...info, kind: 'box', box: b, works, work: works[0], title: b.title, format: b.format, label: b.label, href: `#/boxsets/${b.id}` });
+      continue;
+    }
+    const inv = idx.inventoryByEdition.get(e.id);
+    if (inv?.status === 'sold') continue;
+    const info = purchaseInfo(inv);
+    const w = state.works.get(e.workId); if (!w) continue;
+    if (!info) { missing++; continue; }
+    items.push({ ...info, kind: 'edition', edition: e, work: w, works: [w], title: w.title, format: e.format, label: e.label, href: `#/work/${w.id}` });
+  }
+  items.sort((a, b) => (b.date || '0').localeCompare(a.date || '0') || a.title.localeCompare(b.title, 'de'));
+  return { items, missing };
+}

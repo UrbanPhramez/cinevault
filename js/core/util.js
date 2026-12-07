@@ -1,6 +1,6 @@
 // CINEVAULT – allgemeine Hilfsfunktionen (keine DOM-Abhängigkeiten, auch in Node testbar)
 
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.7.0';
 
 export function uid(prefix = 'x') {
   const t = Date.now().toString(36);

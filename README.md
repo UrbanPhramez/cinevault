@@ -16,6 +16,11 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.7**:
+  - **Automatischer Abgleich iPhone ↔ Computer** über ein privates Repository im eigenen GitHub-Konto (kostenlos, Fine-grained Token nur für dieses Repository, bleibt lokal). Abgleich beim Öffnen, beim Zurückkehren in die App und kurz nach Änderungen; Löschungen, Käufe und Fotos inklusive; gleichzeitige Änderungen werden zusammengeführt.
+  - **Sammlung → Ansicht „Käufe“** (Einkaufswagen-Symbol): alle Käufe nach Monat mit Datum, Händler, Edition, Preis, Bestell- und Rechnungsnummer; Summe, Durchschnitt, Monatssummen; Suche und Filter wirken mit.
+  - **Filmseite:** Kaufangaben als hervorgehobener Block („Gekauft am … bei … · Preis · Bestellung/Rechnung“); fehlen sie, steht dort ein Hinweis.
+  - **Fehler behoben:** Gab es zu einer Edition mehrere Exemplar-Datensätze, konnten importierte Kaufangaben unsichtbar bleiben. Jetzt gewinnt der Datensatz mit Kaufangaben, Doppel werden beim Start zusammengeführt, und der Import trägt solche Käufe erneut ein.
 - **Neu in 1.6**:
   - **Käufe importieren (JSON):** Rechnungen an Claude schicken → JSON-Datei → in CINEVAULT einlesen (Mehr → Daten, + → Käufe importieren, am Computer per Ziehen ins Fenster). Vorschau mit Häkchen; Kaufdatum, Preis, Händler, Bestell-/Rechnungsnummer, Edition und EAN werden eingetragen, Boxen werden Boxsets, Unbekanntes wird neu angelegt. Erneutes Einlesen ist unschädlich. Format: `docs/KAEUFE-JSON.md`.
   - Wiederherstellen: Abbrechen der Rückfrage wird gemeldet; die Erfolgsmeldung nennt das Datum des eingelesenen Backups.

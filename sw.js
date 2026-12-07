@@ -1,6 +1,6 @@
 // CINEVAULT Service Worker – Offline-Betrieb
 // Hinweis: Diese Datei wird aus sw.template.js erzeugt (node tools/build-sw.mjs). Nicht direkt bearbeiten.
-const VERSION = 'dd8fe7009f78';
+const VERSION = '5b01a17ae8b1';
 const APP_CACHE = `cv-app-${VERSION}`;
 const IMAGE_CACHE = 'cv-images-v1';
 const OCR_CACHE = 'cv-ocr-v1'; // Texterkennung (groß, wird erst bei Bedarf geladen und dann offline gespeichert)
@@ -35,6 +35,7 @@ const PRECACHE = [
   "./js/services/purchases.js",
   "./js/services/recommend.js",
   "./js/services/share.js",
+  "./js/services/sync.js",
   "./js/services/tmdb.js",
   "./js/ui/components.js",
   "./js/ui/dom.js",

@@ -21,7 +21,14 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.6.0, 07.12.2026)
+## Projektstand (Version 1.7.0, 07.12.2026)
+
+### Neu in 1.7.0
+- **Fehler „Kaufdaten übernommen, aber nicht sichtbar“** (Rückmeldung 07.12., Casper am Computer): `idx.inventoryByEdition` war „letzter gewinnt“ – bei mehreren Exemplar-Datensätzen je Edition konnte ein leerer den importierten verdecken. Jetzt Rangfolge (importRef > Kaufdatum > Preis > jüngste Änderung), `repo.repairInventory()` beim Start führt Doppel zusammen, `purchases.alreadyImported` zählt nur sichtbare Datensätze (sonst erneut „Wird ergänzt“).
+- **Kaufanzeige:** `purchaseInfo(inv)` (strukturierte Felder `orderNumber`, `invoiceNumber`, `invoiceDate`, `usedCondition`; Fallback aus der Notiz älterer Importe), `purchaseBlock` in `work.js`, Sammlungsansicht `collectionView = 'purchases'` (`purchasesView` in `collection.js`, `purchaseList()` in `purchases.js`).
+- **Abgleich** `js/services/sync.js`: GitHub Contents API, Datei `cinevault-sync.json` (Backup-Format + `syncHash`). `syncNow`: Metadaten holen → bei neuem sha laden und `restore(…,'merge',{takeSnapshot:false, reason:'sync'})` → eigenen Stand bauen, SHA-256-Fingerabdruck (nur Sammlungsdaten, Löschvermerke, Fotos; ohne Einstellungen) → nur bei Unterschied PUT mit sha; 409/422 → einmal neu versuchen. `linkDevice`: prüft privates Repo + Schreibrecht; `separateOrigin` → Rückfrage „Stand von GitHub übernehmen“ (replace). `installAutoSync`: Start (2,5 s), Rückkehr in die App (> 30 s seit letztem Abgleich), 15 s nach Änderungen, sofort beim Verlassen, bei „online“. Geräteeinstellungen `syncRepo`, `syncToken`, `syncAuto` (DEVICE_KEYS) nie in Backups/aus Backups. Öffentliche Repos werden abgelehnt.
+- Getestet mit simuliertem GitHub (zwei Browser): Einrichtung, Übernahme mit getrennten Startlisten, Löschen/Bewertung automatisch, keine Uploads ohne Änderung, gleichzeitige Änderungen, Token nicht in der Datei, ungültiger Token.
+
 
 ### Neu in 1.6.0 – Käufe-Import
 - `js/services/purchases.js`: `parsePurchaseFile` (Format `docs/KAEUFE-JSON.md`, `kind: 'purchases'`), `planPurchases` (Vorschau: update | box | new | otherFormat | extra | done), `applyPurchases`. Kaufdaten am Exemplar (`inventory`: purchaseDate, price, retailer, notes, `importRef` = Kauf-ID). Boxen → Boxset mit Inventar; Einzel-Editionen werden hineinverschoben, deren altes Inventar gelöscht. Neueste Käufe zuerst; Editionen mit fremdem `importRef` werden nicht überschrieben (→ „Zweites Exemplar?“). Neue Titel per TMDB (`pickMatch`) oder manuell.

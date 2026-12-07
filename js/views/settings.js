@@ -1,7 +1,7 @@
 // Einstellungen: Darstellung, Sprache, Datenquellen (API-Schlüssel), Verweise
 import { html, render as paint, on, raw } from '../ui/dom.js';
 import { icon } from '../ui/icons.js';
-import { topbar, pageTitle, segmented, bindSegmented, switchEl, toast, notice } from '../ui/components.js';
+import { topbar, pageTitle, segmented, bindSegmented, switchEl, toast, notice, confirmDialog } from '../ui/components.js';
 import { pref, setPref } from '../core/prefs.js';
 import { SORTS } from '../core/query.js';
 import { fmtNumber, fmtDateTime } from '../core/util.js';
@@ -12,6 +12,7 @@ import * as omdbSvc from '../services/omdb.js';
 import { settings, setSetting, state } from '../core/repo.js';
 import { renderRoute } from '../app.js';
 import { DEFAULT_SHOPS } from '../services/links.js';
+import { syncConfig, syncEnabled, lastSync, syncState, onSync, linkDevice, unlinkDevice, syncNow, saveSyncConfig, SYNC_PATH } from '../services/sync.js';
 
 export const keepOnChange = true;
 let rootRef = null;
@@ -86,6 +87,9 @@ function draw(root, query = {}) {
     <div id="job-panel">${jobPanel()}</div>
     <p class="hint" style="margin:10px 4px 0">Es finden keine automatischen Hintergrundanfragen statt – Abgleiche starten nur auf deinen Wunsch.</p>
 
+    <div class="group-title t-label" id="sync">Abgleich iPhone ↔ Computer</div>
+    <div class="panel" data-role="sync">${syncPanel()}</div>
+
     <div class="group-title t-label">Coverbild</div>
     <div class="panel">
       <p class="t-caption" style="margin-bottom:10px">Hast du für eine Edition ein eigenes Coverfoto hinterlegt, zeigt CINEVAULT es in Sammlung, Listen und Filmseite. Ohne TMDB-Poster wird das eigene Foto immer verwendet.</p>
@@ -117,6 +121,31 @@ function draw(root, query = {}) {
 
 export function onData() { const p = rootRef?.querySelector('#job-panel'); if (p) paint(p, jobPanel()); }
 
+function syncPanel() {
+  const c = syncConfig();
+  const linked = syncEnabled();
+  const last = lastSync();
+  return html`
+    <p class="t-caption" style="margin-bottom:10px">Hält iPhone und Computer automatisch auf demselben Stand – auch Käufe, Fotos und Löschungen. Gespeichert wird in einem <strong>privaten</strong> Repository in deinem GitHub-Konto (kostenlos). Der Zugangsschlüssel bleibt nur auf diesem Gerät.</p>
+    ${linked ? html`<div class="sync-status ${syncState.error ? 'err' : 'ok'}">${icon(syncState.error ? 'alert' : 'check', 16)}<span>${syncState.running ? 'Abgleich läuft …' : syncState.error ? syncState.error : last ? `Zuletzt abgeglichen: ${fmtDateTime(last.at)}${syncState.message ? ' · ' + syncState.message : ''}` : 'Verbunden.'}</span></div>` : ''}
+    <div class="field" style="margin-top:10px"><label>Repository</label><input class="input" data-sync="repo" value="${c.repo}" placeholder="z. B. UrbanPhramez/cinevault-daten" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div class="field"><label>Zugangsschlüssel (Fine-grained Token)</label><input class="input" data-sync="token" type="password" value="${c.token}" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <label class="switch-row" style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 12px"><span class="t-small">Automatisch abgleichen (beim Öffnen, nach Änderungen)</span><input type="checkbox" data-sync="auto" ${raw(c.auto ? 'checked' : '')} style="width:20px;height:20px;accent-color:var(--gold)"></label>
+    <div class="btn-row">
+      ${linked ? html`<button class="btn btn-primary btn-sm" data-action="sync-now" ${raw(syncState.running ? 'disabled' : '')}>${icon('refresh', 16)}Jetzt abgleichen</button><button class="btn btn-sm btn-ghost" data-action="sync-unlink">Trennen</button>`
+        : html`<button class="btn btn-primary btn-sm" data-action="sync-link">${icon('link', 16)}Verbinden & abgleichen</button>`}
+    </div>
+    <details style="margin-top:14px"><summary class="link" style="cursor:pointer">So richtest du es ein (einmalig, ca. 3 Minuten)</summary>
+      <ol class="t-small sync-steps">
+        <li>Auf <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a> ein Repository anlegen, z. B. <strong>cinevault-daten</strong>, Sichtbarkeit <strong>Private</strong>.</li>
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Neuen Fine-grained Token erstellen</a>: Name „CINEVAULT“, Ablauf z. B. 1 Jahr, <em>Repository access</em> → <strong>Only select repositories</strong> → cinevault-daten, <em>Permissions</em> → <strong>Contents: Read and write</strong>. Token kopieren.</li>
+        <li>Hier Repository (<em>Benutzer/cinevault-daten</em>) und Token eintragen und <strong>Verbinden & abgleichen</strong> tippen – zuerst auf dem Gerät mit dem vollständigsten Stand.</li>
+        <li>Auf dem anderen Gerät dasselbe eintragen. Hat es eine eigene Startliste, fragt CINEVAULT, ob es den Stand von GitHub übernehmen soll – mit „Übernehmen“ bestätigen.</li>
+      </ol>
+      <p class="hint">Die Datei heißt ${SYNC_PATH}. Jeder Abgleich ist ein Eintrag im Verlauf des Repositorys – du kannst dort jederzeit alte Stände ansehen.</p>
+    </details>`;
+}
+
 export function render(root, params, query) {
   rootRef = root;
   draw(root, query);
@@ -136,7 +165,28 @@ export function render(root, params, query) {
     }
     renderRoute({ keepScroll: true });
   };
+  const redrawSync = () => { const box = root.querySelector('[data-role=sync]'); if (box) paint(box, syncPanel()); };
+  const syncFields = () => ({ repo: root.querySelector('[data-sync=repo]')?.value || '', token: root.querySelector('[data-sync=token]')?.value || '', auto: !!root.querySelector('[data-sync=auto]')?.checked });
   const offs = [
+    onSync(redrawSync),
+    on(root, 'change', '[data-sync]', async () => { await saveSyncConfig(syncFields()); }),
+    on(root, 'click', '[data-action=sync-link]', async (e, b) => {
+      const f = syncFields();
+      if (!f.repo.includes('/') || !f.token) { toast('Bitte Repository („Benutzer/Name“) und Zugangsschlüssel eintragen.', { tone: 'warn' }); return; }
+      await saveSyncConfig(f);
+      b.disabled = true; b.textContent = 'Verbinde …';
+      try {
+        const r = await linkDevice(async info => (await confirmDialog({ title: 'Stand von GitHub übernehmen?', text: `Auf GitHub liegt bereits eine Sammlung (${info.remoteCount} Titel), dieses Gerät hat aber eine eigene Startliste. Zusammenführen würde jeden Film doppelt anlegen. Den Bestand dieses Geräts durch den Stand von GitHub ersetzen? Eine Sicherheitskopie wird vorher angelegt.`, confirm: 'Übernehmen', danger: true })) ? 'replace' : 'cancel');
+        if (r?.cancelled) toast('Nicht verbunden – es wurde nichts geändert.', { tone: 'warn' });
+        else toast(`Abgleich eingerichtet. ${syncState.message}`, { check: true, duration: 6000 });
+      } catch (err) { toast(err.message, { tone: 'err', duration: 8000 }); }
+      redrawSync();
+    }),
+    on(root, 'click', '[data-action=sync-now]', async () => { try { await syncNow(); toast(syncState.message, { check: true }); } catch (err) { toast(err.message, { tone: 'err', duration: 8000 }); } redrawSync(); }),
+    on(root, 'click', '[data-action=sync-unlink]', async () => {
+      if (!(await confirmDialog({ title: 'Abgleich trennen?', text: 'Dieses Gerät gleicht dann nicht mehr ab. Deine Daten auf dem Gerät und auf GitHub bleiben erhalten.', confirm: 'Trennen' }))) return;
+      await unlinkDevice(); await saveSyncConfig({ token: '' }); toast('Abgleich getrennt.'); redrawSync();
+    }),
     bindSegmented(root, async (name, v) => { await setPref(name, v); }),
     on(root, 'change', '[data-pref]', async (e, s) => { await setPref(s.dataset.pref, s.value, { silent: true }); toast('Gespeichert.'); }),
     on(root, 'change', '[data-pref-num]', async (e, s) => { await setPref(s.dataset.prefNum, +s.value, { silent: true }); toast('Gespeichert.'); }),

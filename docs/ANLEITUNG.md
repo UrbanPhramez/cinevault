@@ -260,3 +260,24 @@ Gut zu wissen:
 4. **Übernehmen** tippen. Vorher legt CINEVAULT automatisch eine Sicherheitskopie an (Daten → Sicherheitskopien).
 
 Dieselbe Datei nochmal einzulesen schadet nicht – bereits Übernommenes wird erkannt und übersprungen. Das Dateiformat steht in `docs/KAEUFE-JSON.md`.
+
+## 15. Automatischer Abgleich iPhone ↔ Computer (Version 1.7)
+Einmal einrichten, danach gleichen iPhone und Computer selbstständig ab – beim Öffnen der App, beim Zurückkehren und kurz nach jeder Änderung. Käufe, eigene Fotos, Bewertungen und Löschungen werden übertragen.
+
+1. **Privates Repository anlegen:** github.com/new → Name z. B. `cinevault-daten` → **Private** → Create repository.
+2. **Zugangsschlüssel erstellen:** github.com → Profilbild → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   - Name: CINEVAULT, Ablauf z. B. 1 Jahr
+   - Repository access: **Only select repositories** → `cinevault-daten`
+   - Permissions → Repository permissions → **Contents: Read and write**
+   - Generate token → Token kopieren (beginnt mit `github_pat_`).
+3. **Zuerst auf dem Gerät mit dem vollständigsten Stand** (z. B. iPhone): Mehr → Einstellungen → **Abgleich iPhone ↔ Computer** → Repository `UrbanPhramez/cinevault-daten` und Token eintragen → **Verbinden & abgleichen**.
+4. **Dann auf dem anderen Gerät** dasselbe eintragen. Hat es eine eigene Startliste, fragt CINEVAULT „Stand von GitHub übernehmen?“ → **Übernehmen**.
+
+Gut zu wissen:
+- Der Token bleibt nur auf dem jeweiligen Gerät und steht nie in Backups oder in der Datei auf GitHub. Läuft er ab, meldet CINEVAULT das – dann neuen Token eintragen.
+- Ändern beide Geräte gleichzeitig etwas, werden beide Änderungen zusammengeführt; bei demselben Eintrag gewinnt die jüngere Änderung.
+- Im Repository siehst du unter „Commits“ jeden Abgleich und kannst alte Stände wiederherstellen.
+- Ohne Internet arbeitet CINEVAULT normal weiter und gleicht ab, sobald wieder Verbindung besteht.
+
+## 16. Ansicht „Käufe“ (Version 1.7)
+Sammlung → oben rechts das **Einkaufswagen-Symbol**: alle Käufe nach Monat, mit Datum, Händler, Edition, Preis, Bestell- und Rechnungsnummer, dazu Gesamtsumme, Durchschnitt und Monatssummen. Suchfeld und Filter wirken mit (z. B. nur 4K oder nur „Bourne“). Auf jeder Filmseite steht der Kauf als hervorgehobener Block unter „Meine Edition“.
