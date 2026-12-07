@@ -139,7 +139,19 @@ export function render(root, params, query) {
     bindSegmented(root, async (name, v) => { await setPref(name, v); }),
     on(root, 'change', '[data-pref]', async (e, s) => { await setPref(s.dataset.pref, s.value, { silent: true }); toast('Gespeichert.'); }),
     on(root, 'change', '[data-pref-num]', async (e, s) => { await setPref(s.dataset.prefNum, +s.value, { silent: true }); toast('Gespeichert.'); }),
-    on(root, 'change', '[data-key]', async (e, i) => { await setPref(i.dataset.key, i.value.trim(), { silent: true }); await setSetting(`${i.dataset.key.replace('Key', '')}Status`, null, { silent: true }); toast('Schlüssel gespeichert (nur auf diesem Gerät).'); }),
+    on(root, 'change', '[data-key]', async (e, i) => {
+      await setPref(i.dataset.key, i.value.trim(), { silent: true });
+      await setSetting(`${i.dataset.key.replace('Key', '')}Status`, null, { silent: true });
+      toast('Schlüssel gespeichert (nur auf diesem Gerät).');
+      // TMDB: Schlüssel gleich prüfen und Cover/Filmdaten automatisch laden
+      if (i.dataset.key === 'tmdbKey' && i.value.trim() && navigator.onLine) {
+        try {
+          if (!(await tmdb.testKey(i.value.trim()))) throw new Error('keine gültige Antwort von TMDB');
+          const n = pendingWorks().length;
+          if (n) { toast(`Schlüssel funktioniert. Cover und Filmdaten für ${n} Titel werden jetzt geladen …`, { check: true, duration: 6000 }); startEnrichment(); }
+        } catch (err) { toast(`TMDB-Schlüssel funktioniert nicht: ${err.message}`, { tone: 'err', duration: 7000 }); }
+      }
+    }),
     on(root, 'change', '[data-num]', async (e, i) => { const v = Math.max(1, Math.min(1000, parseInt(i.value, 10) || 900)); i.value = v; await setPref(i.dataset.num, v, { silent: true }); }),
     on(root, 'change', '[data-switch]', async (e, i) => { await setPref(i.name, i.checked, { silent: true }); }),
     on(root, 'click', '[data-show]', (e, b) => { const i = root.querySelector(`[data-key=${b.dataset.show}]`); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Anzeigen' : 'Verbergen'; }),

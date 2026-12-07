@@ -234,3 +234,8 @@ Beim Zusammenführen gewinnt die jeweils neuere Änderung; eigene Coverfotos wer
 **Beim allerersten Übertragen auf den Computer:** Der Computer legt beim ersten Start die Filmliste selbst an. Tippst du auf „Zusammenführen“, erkennt CINEVAULT das und bietet „Durch Backup ersetzen“ an – bitte bestätigen, sonst stünde jeder Film doppelt da. Danach klappt das Zusammenführen in beide Richtungen.
 
 Hinweis: Löschungen von vor Version 1.4.2 sind nicht vermerkt und werden nicht übertragen.
+
+## 12. Cover am Computer (Version 1.4.3)
+Ein neuer Computer startet mit der Filmliste **ohne Cover** – die Bilder kommen von TMDB. Zwei Wege:
+- **TMDB-Schlüssel eintragen:** Mehr → Einstellungen → TMDB. Sobald du den Schlüssel einfügst, prüft CINEVAULT ihn und lädt Cover und Filmdaten automatisch (bei 128 Filmen einige Minuten; die App bleibt nutzbar).
+- **Oder Backup vom iPhone übernehmen** (Mehr → Daten → Backup einlesen → „Durch Backup ersetzen“). Dann kommen alle Cover, eigenen Fotos und Änderungen vom iPhone mit.

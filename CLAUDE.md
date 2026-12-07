@@ -21,7 +21,12 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.4.2, 07.12.2026)
+## Projektstand (Version 1.4.3, 07.12.2026)
+
+### Neu in 1.4.3
+- Rückmeldung „Cover werden nicht angezeigt“ (Screenshots: Chrome am Mac, frischer Bestand, kein TMDB-Schlüssel → Startliste ohne Poster). Cover kommen ausschließlich über den TMDB-Abgleich bzw. per Backup vom iPhone.
+- `settings.js`: Beim Speichern des TMDB-Schlüssels `tmdb.testKey()` und bei Erfolg `startEnrichment()`; Fehlermeldung bei ungültigem Schlüssel. `app.js`: 4 s nach dem Start automatisch `startEnrichment()`, wenn Schlüssel vorhanden, online und `pendingWorks()` nicht leer.
+
 
 ### Neu in 1.4.2
 - **Löschvermerke:** `commit()` schreibt für jedes `del` in DATA_STORES `meta.tombstones["store|id"] = Zeitpunkt` (wieder angelegte IDs entfernen den Vermerk; Vermerke > 2 Jahre werden verworfen). `buildBackup` exportiert `data.tombstones`.

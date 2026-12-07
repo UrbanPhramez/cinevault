@@ -1,6 +1,8 @@
 // CINEVAULT – Einstieg: Laden, Erststart-Import, Router, globale Ereignisse
 import * as repo from './core/repo.js';
 import { ownership } from './core/status.js';
+import { pendingWorks, startEnrichment } from './services/enrich.js';
+import * as tmdbSvc from './services/tmdb.js';
 import { pref } from './core/prefs.js';
 import { APP_VERSION, nowISO } from './core/util.js';
 import { parseTxt, planImport, buildImportOps } from './services/importer.js';
@@ -269,6 +271,8 @@ async function boot() {
       try { await navigator.storage?.persist?.(); } catch { /* optional */ }
     }
     if (!sharedMode) await seedRatingsOnce();
+    // Fehlen noch Cover/Filmdaten und ist ein TMDB-Schlüssel da, automatisch weiterladen (z. B. nach Backup-Import)
+    if (!sharedMode) setTimeout(() => { try { if (tmdbSvc.hasKey() && navigator.onLine && pendingWorks().length) startEnrichment(); } catch { /* */ } }, 4000);
     window.addEventListener('hashchange', () => {
       if (document.body.classList.contains('shared-mode') && !location.hash.startsWith('#/shared')) { location.reload(); return; }
       renderRoute();

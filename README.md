@@ -16,6 +16,8 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.4.3**:
+  - Nach dem Eintragen des TMDB-Schlüssels prüft CINEVAULT ihn sofort und lädt Cover und Filmdaten automatisch. Fehlen beim Start noch Daten (z. B. nach einem Backup-Import), lädt die App sie selbstständig weiter.
 - **Neu in 1.4.2**:
   - **Löschen wird beim Zusammenführen übertragen.** Jede Löschung hinterlässt einen Löschvermerk, der im Backup mitreist. Auf dem anderen Gerät wird der Eintrag dann ebenfalls gelöscht – außer er wurde dort danach noch geändert (dann bleibt er samt Editionen und Wünschen). Ein altes Backup holt Gelöschtes nicht zurück.
   - **Zwei Startlisten erkannt:** Hat ein neues Gerät die Filmliste selbst angelegt, bietet CINEVAULT beim ersten Zusammenführen an, einmalig zu ersetzen – sonst stünde jeder Film doppelt da.
