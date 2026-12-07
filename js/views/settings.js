@@ -85,6 +85,12 @@ function draw(root, query = {}) {
     <div id="job-panel">${jobPanel()}</div>
     <p class="hint" style="margin:10px 4px 0">Es finden keine automatischen Hintergrundanfragen statt – Abgleiche starten nur auf deinen Wunsch.</p>
 
+    <div class="group-title t-label">Coverbild</div>
+    <div class="panel">
+      <p class="t-caption" style="margin-bottom:10px">Hast du für eine Edition ein eigenes Coverfoto hinterlegt, zeigt CINEVAULT es in Sammlung, Listen und Filmseite. Ohne TMDB-Poster wird das eigene Foto immer verwendet.</p>
+      ${segmented('coverSource', [{ value: 'own', label: 'Eigenes Foto bevorzugen' }, { value: 'tmdb', label: 'TMDB-Poster bevorzugen' }], pref('coverSource'))}
+    </div>
+
     <div class="group-title t-label">KI-Beratung „Blu-ray oder 4K?“</div>
     <div class="panel">
       <p class="t-caption" style="margin-bottom:10px">Der Knopf öffnet den gewählten Dienst mit einer fertig formulierten Frage: welche Fassungen es in Deutschland gibt, wie gut die 4K-Fassung ist und was sich lohnt. CINEVAULT sendet dabei nichts selbst – nur Titel, Jahr, Regie und Format stehen in der Frage. Antworten der KI können falsch sein; die genannten Quellen prüfen.</p>

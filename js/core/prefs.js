@@ -14,7 +14,10 @@ export const DEFAULTS = {
   ratingMaxAgeDays: 30,
   tmdbKey: '',
   omdbKey: '',
-  assistant: 'chatgpt',     // chatgpt | claude | perplexity – für „KI fragen“
+  assistant: 'chatgpt',
+  wishlistView: 'detailed', // grid | compact | detailed
+  wishlistSort: 'priority',
+  coverSource: 'own',       // own = eigenes Coverfoto bevorzugen | tmdb = TMDB-Poster bevorzugen     // chatgpt | claude | perplexity – für „KI fragen“
 };
 
 export const pref = key => (settings[key] !== undefined ? settings[key] : DEFAULTS[key]);

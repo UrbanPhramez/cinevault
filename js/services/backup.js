@@ -1,7 +1,7 @@
 // Backup, Export, Wiederherstellung. Lokale Browserdaten sind KEIN dauerhaftes Backup –
 // deshalb lassen sich alle persönlichen Daten jederzeit als Datei sichern (z. B. in iCloud Drive).
 import * as db from '../core/db.js';
-import { state, idx, settings, meta, commit, load, setMeta, USER_STORES } from '../core/repo.js';
+import { state, idx, settings, meta, commit, load, setMeta, USER_STORES, tombstones } from '../core/repo.js';
 import { APP_VERSION, nowISO, dateStamp, download, fmtDate, uid } from '../core/util.js';
 import { FORMATS, WORK_TYPES, editionTitle, seasonsLabel, EDITION_TYPES, formatLabel } from '../core/model.js';
 import { ownership } from '../core/status.js';
@@ -18,6 +18,7 @@ export async function buildBackup({ includeImages = true, includeKeys = false } 
     .filter(([k]) => !VOLATILE_SETTINGS.includes(k) && (includeKeys || !SECRET_KEYS.includes(k)))
     .map(([key, value]) => ({ key, value }));
   data.meta = Object.entries(meta).filter(([k]) => ['importReview', 'seedImported'].includes(k)).map(([key, value]) => ({ key, value }));
+  data.tombstones = Object.entries(tombstones()).map(([key, at]) => ({ key, at }));
   data.images = [];
   if (includeImages) {
     for (const rec of await db.getAll('images')) {
@@ -101,21 +102,52 @@ export async function restore(obj, mode = 'merge') {
   if (mode === 'replace') {
     for (const s of [...USER_STORES, 'images']) ops.push({ store: s, clear: true });
   }
-  let added = 0, updated = 0, kept = 0;
+  let added = 0, updated = 0, kept = 0, deleted = 0;
+  const stamp = r => r.updatedAt || r.createdAt || '';
+  // Löschvermerke beider Seiten zusammenführen (jeweils der spätere Zeitpunkt)
+  const localTomb = mode === 'merge' ? { ...tombstones() } : {};
+  const fileTomb = Object.fromEntries((obj.data.tombstones || []).filter(x => x && typeof x.key === 'string').map(x => [x.key, x.at]));
+  const tomb = { ...localTomb };
+  for (const [k, at] of Object.entries(fileTomb)) if (!tomb[k] || at > tomb[k]) tomb[k] = at;
+  const final = Object.fromEntries(USER_STORES.map(s => [s, new Map(mode === 'merge' ? state[s] : [])]));
+  // Ein Film, der auf einer Seite gelöscht, auf der anderen danach aber geändert wurde, bleibt – samt Editionen, Wünschen usw.
+  const revivedWorks = new Set(), revivedEditions = new Set();
+  const belongsToRevived = r => revivedWorks.has(r.workId) || revivedEditions.has(r.editionId);
   for (const s of USER_STORES) {
     for (const rec of obj.data[s] || []) {
+      const killedAt = tomb[`${s}|${rec.id}`];
+      if (killedAt && killedAt >= stamp(rec) && !belongsToRevived(rec)) { kept++; continue; } // hier gelöscht – nicht wieder anlegen
+      if (killedAt) { if (s === 'works') revivedWorks.add(rec.id); if (s === 'editions') revivedEditions.add(rec.id); delete tomb[`${s}|${rec.id}`]; }
       const cur = mode === 'merge' ? state[s].get(rec.id) : null;
       if (cur) {
-        const newer = (rec.updatedAt || rec.createdAt || '') > (cur.updatedAt || cur.createdAt || '');
-        if (newer) { ops.push({ store: s, put: rec }); updated++; } else kept++;
-      } else { ops.push({ store: s, put: rec }); added++; }
+        const newer = stamp(rec) > stamp(cur);
+        if (newer) { ops.push({ store: s, put: rec }); final[s].set(rec.id, rec); updated++; } else kept++;
+      } else { ops.push({ store: s, put: rec }); final[s].set(rec.id, rec); added++; }
     }
   }
+  // Auf dem anderen Gerät Gelöschtes hier ebenfalls löschen – außer es wurde hier danach noch geändert
+  if (mode === 'merge') {
+    const keptWorks = new Set(), keptEditions = new Set();
+    const order = k => USER_STORES.indexOf(k.slice(0, k.indexOf('|'))); // Werke vor Editionen vor Exemplaren …
+    for (const [k, at] of Object.entries(fileTomb).sort((a, b) => order(a[0]) - order(b[0]))) {
+      const i = k.indexOf('|'); const s = k.slice(0, i), id = k.slice(i + 1);
+      if (!USER_STORES.includes(s)) continue;
+      const cur = final[s].get(id);
+      if (!cur) continue;
+      const survives = stamp(cur) > at || keptWorks.has(cur.workId) || keptEditions.has(cur.editionId);
+      if (survives) { if (s === 'works') keptWorks.add(id); if (s === 'editions') keptEditions.add(id); delete tomb[k]; continue; }
+      ops.push({ store: s, del: id }); final[s].delete(id); deleted++;
+    }
+  }
+  ops.push({ store: 'meta', put: { key: 'tombstones', value: tomb } });
+  // Fotos nur übernehmen, wenn eine Edition bzw. ein Boxset sie noch verwendet
+  const usedImages = new Set([...final.editions.values(), ...final.boxsets.values()].map(r => r.coverImageId).filter(Boolean));
   for (const img of obj.data.images || []) {
-    if (!img.dataUrl) continue;
+    if (!img.dataUrl || !usedImages.has(img.id)) continue;
     const { dataUrl, ...rest } = img;
     ops.push({ store: 'images', put: { ...rest, blob: await dataUrlToBlob(dataUrl) } });
   }
+  if (mode === 'merge') for (const s of ['editions', 'boxsets']) for (const r of state[s].values()) if (r.coverImageId && !final[s].has(r.id)) ops.push({ store: 'images', del: r.coverImageId });
   for (const st of obj.data.settings || []) {
     if (SECRET_KEYS.includes(st.key) && !obj.includesApiKeys) continue;
     if (mode === 'merge' && settings[st.key] !== undefined && !['tmdbKey', 'omdbKey'].includes(st.key)) continue;
@@ -126,7 +158,22 @@ export async function restore(obj, mode = 'merge') {
   await db.write(ops);
   await load();
   await commit([], { reason: 'restore' });
-  return { added, updated, kept };
+  return { added, updated, kept, deleted };
+}
+
+/**
+ * Erkennt zwei getrennt angelegte Bestände mit denselben Filmen (z. B. Computer hat beim ersten Start die
+ * Startliste selbst importiert): keine gemeinsame ID, aber überwiegend gleiche Titel. Zusammenführen würde
+ * dann jeden Film doppelt anlegen – stattdessen sollte einmal ersetzt werden.
+ */
+export function separateOrigin(obj) {
+  const incoming = obj?.data?.works || [];
+  if (!incoming.length || !state.works.size) return false;
+  if (incoming.some(w => state.works.has(w.id))) return false;
+  const key = w => `${(w.sortKey || w.title || '').toLowerCase()}|${w.year || ''}`;
+  const local = new Set([...state.works.values()].map(key));
+  const same = incoming.filter(w => local.has(key(w))).length;
+  return same >= Math.min(incoming.length, state.works.size) * 0.5;
 }
 
 export async function restoreSnapshot(id) {

@@ -214,3 +214,23 @@ Warum CINEVAULT die Nummer nicht selbst bei medimops oder Amazon nachschlägt: B
 
 ### Bewertung und „gesehen“
 Beim Update auf 1.4 wurden alle Titel, die in deiner Sammlung sind, einmalig als **gesehen** markiert und mit **8/10** bewertet. Bewertungen, die du schon selbst vergeben hattest, blieben erhalten. Neue Titel bekommen das nicht automatisch.
+
+## 11. Neu in Version 1.4.1
+
+### Eigene Coverfotos
+Ein Foto, das du bei einer Edition hinterlegst (Film → Edition bearbeiten → Foto aufnehmen / wählen), ist jetzt das Cover des Films – in der Sammlung, in Listen und oben auf der Filmseite. Unter **Einstellungen → Coverbild** kannst du stattdessen das TMDB-Poster bevorzugen.
+
+### Wunschliste
+Alle Wünsche stehen sofort als Liste da. Oben rechts wählst du die Ansicht: Cover-Raster, kompakte Liste oder Liste mit Details (dort auch „bestellt“ und „erhalten“). Links tippst du auf „Sortiert: …“ für Priorität, Titel, Jahr, zuletzt hinzugefügt oder Format. Die Wahl bleibt gespeichert.
+
+### CINEVAULT am Computer
+Öffne https://urbanphramez.github.io/cinevault/ im Browser am Mac oder PC – dort gibt es eine große Ansicht mit Seitenleiste, und Tippen geht mit Tastatur viel schneller.
+Wichtig: Jedes Gerät hat seine eigenen Daten. So überträgst du sie:
+1. Am iPhone: **Mehr → Daten → Backup erstellen** und die Datei per AirDrop, iCloud Drive oder Mail an den Computer schicken.
+2. Am Computer: **Mehr → Daten → Backup einlesen → Zusammenführen**. Ebenso den TMDB-Schlüssel einmal in den Einstellungen eintragen.
+3. Am Computer erfassen, dann umgekehrt ein Backup zum iPhone schicken und dort zusammenführen.
+Beim Zusammenführen gewinnt die jeweils neuere Änderung; eigene Coverfotos werden mit übertragen. Seit Version 1.4.2 wird auch **Löschen** übertragen: Was du auf einem Gerät löschst, verschwindet beim Zusammenführen auch auf dem anderen. Ausnahme: Hast du den Eintrag dort danach noch geändert, bleibt er erhalten. Ein älteres Backup bringt Gelöschtes nicht zurück.
+
+**Beim allerersten Übertragen auf den Computer:** Der Computer legt beim ersten Start die Filmliste selbst an. Tippst du auf „Zusammenführen“, erkennt CINEVAULT das und bietet „Durch Backup ersetzen“ an – bitte bestätigen, sonst stünde jeder Film doppelt da. Danach klappt das Zusammenführen in beide Richtungen.
+
+Hinweis: Löschungen von vor Version 1.4.2 sind nicht vermerkt und werden nicht übertragen.

@@ -6,7 +6,7 @@ import { state, idx, meta, commit, changesSinceBackup, load, USER_STORES } from 
 import * as db from '../core/db.js';
 import { ownership, collectionWorks } from '../core/status.js';
 import { parseFile, planImport, buildImportOps } from '../services/importer.js';
-import { exportBackup, exportCsv, exportTxt, validateBackup, restore, listSnapshots, restoreSnapshot, backupAgeDays } from '../services/backup.js';
+import { exportBackup, exportCsv, exportTxt, validateBackup, restore, listSnapshots, restoreSnapshot, backupAgeDays, separateOrigin } from '../services/backup.js';
 import { imageCacheInfo, clearImageCache } from '../services/images.js';
 import { FORMATS, WORK_TYPES } from '../core/model.js';
 import { fmtNumber, fmtDateTime, fmtDate, fold, sortKey, compareText } from '../core/util.js';
@@ -118,14 +118,18 @@ async function restoreFlow(file, text) {
       <p class="t-small t-muted" style="margin-top:16px">Aktueller Bestand: ${fmtNumber(state.works.size)} Werke, ${fmtNumber(state.editions.size)} Editionen. Vor der Wiederherstellung wird automatisch eine interne Sicherheitskopie angelegt.</p>
       <div class="btn-row" style="flex-direction:column;margin-top:18px">
         <button class="btn btn-primary" data-mode="merge">${icon('layers', 18)}Zusammenführen</button>
-        <p class="hint">Neue Einträge werden ergänzt, bei gleichen Einträgen gewinnt die jüngere Änderung.</p>
+        <p class="hint">Neue Einträge werden ergänzt, bei gleichen Einträgen gewinnt die jüngere Änderung. Was auf dem anderen Gerät gelöscht wurde, wird auch hier gelöscht – außer du hast es hier danach noch geändert.</p>
         <button class="btn btn-danger" data-mode="replace">${icon('refresh', 18)}Vollständig ersetzen</button>
         <p class="hint">Alle aktuellen Daten werden durch das Backup ersetzt.</p>
       </div>`,
     onMount(el, close) {
       on(el, 'click', '[data-mode]', async (e, b) => {
-        const mode = b.dataset.mode;
-        if (mode === 'replace') {
+        let mode = b.dataset.mode;
+        if (mode === 'merge' && separateOrigin(obj)) {
+          const r = await confirmDialog({ title: 'Gleiche Filme, zwei Startlisten', text: 'Dieses Gerät hat die Filmliste beim ersten Start selbst angelegt. Beim Zusammenführen stünde jeder Film doppelt da. Ersetze den Bestand dieses Geräts deshalb einmalig durch das Backup – danach funktioniert das Zusammenführen zwischen den Geräten (inklusive Löschen). Dein TMDB-Schlüssel bleibt erhalten.', confirm: 'Durch Backup ersetzen', danger: true });
+          if (!r) return;
+          mode = 'replace';
+        } else if (mode === 'replace') {
           const r = await confirmDialog({ title: 'Alle Daten ersetzen?', text: 'Zur Bestätigung bitte ERSETZEN eingeben.', confirm: 'Ersetzen', danger: true, input: { placeholder: 'ERSETZEN', mustEqual: 'ERSETZEN' } });
           if (!r) return;
         }
@@ -133,7 +137,7 @@ async function restoreFlow(file, text) {
         try {
           const res = await restore(obj, mode);
           close();
-          toast(mode === 'replace' ? 'Backup vollständig wiederhergestellt.' : `Zusammengeführt: ${res.added} neu, ${res.updated} aktualisiert.`, { check: true, duration: 5000 });
+          toast(mode === 'replace' ? 'Backup vollständig wiederhergestellt.' : `Zusammengeführt: ${res.added} neu, ${res.updated} aktualisiert, ${res.deleted} gelöscht.`, { check: true, duration: 5000 });
           go('/', { replace: true });
         } catch (err) { toast(err.message, { tone: 'err' }); b.disabled = false; b.textContent = 'Erneut versuchen'; }
       });

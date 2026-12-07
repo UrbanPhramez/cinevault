@@ -89,10 +89,33 @@ export function normalizeEanKey(e) {
  * Atomare Änderung. ops: [{store, put}] | [{store, del}]
  * Schreibt erst in IndexedDB, dann in den Speicher (keine Divergenz bei Fehlern).
  */
+/**
+ * Löschvermerke („Grabsteine“): Wird ein Datensatz gelöscht, merkt sich CINEVAULT Bereich, ID und Zeitpunkt.
+ * Beim Zusammenführen eines Backups auf einem anderen Gerät wird der Datensatz dort ebenfalls gelöscht,
+ * sofern er dort nicht später noch geändert wurde. Vermerke älter als 2 Jahre werden verworfen.
+ */
+const TOMBSTONE_TTL = 730 * 864e5;
+export function tombstones() { return meta.tombstones || {}; }
+function nextTombstones(ops, t) {
+  let changed = false;
+  const tomb = { ...tombstones() };
+  for (const o of ops) {
+    if (!DATA_STORES.includes(o.store)) continue;
+    if (o.del !== undefined) { tomb[`${o.store}|${o.del}`] = t; changed = true; }
+    else if (o.put && tomb[`${o.store}|${o.put.id}`]) { delete tomb[`${o.store}|${o.put.id}`]; changed = true; } // wieder angelegt
+  }
+  if (!changed) return null;
+  const cutoff = new Date(Date.now() - TOMBSTONE_TTL).toISOString();
+  for (const [k, v] of Object.entries(tomb)) if (v < cutoff) delete tomb[k];
+  return tomb;
+}
+
 export async function commit(ops, { reason = 'change', silent = false, countChange = true } = {}) {
   const t = nowISO();
   const userChange = countChange && ops.some(o => DATA_STORES.includes(o.store));
   const allOps = [...ops];
+  const tomb = nextTombstones(ops, t);
+  if (tomb) allOps.push({ store: 'meta', put: { key: 'tombstones', value: tomb } });
   if (userChange) {
     const ch = meta.changes || { count: 0, lastChangeAt: null };
     const next = { count: (ch.count || 0) + 1, lastChangeAt: t };

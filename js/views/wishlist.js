@@ -17,6 +17,7 @@ import { saveFile, collectionCsv } from '../services/backup.js';
 import * as tmdb from '../services/tmdb.js';
 import { createWorkFromTmdb } from '../services/enrich.js';
 import { renderRoute } from '../app.js';
+import { pref, setPref } from '../core/prefs.js';
 
 let tab = 'wishes';
 
@@ -83,40 +84,56 @@ function missingSeasons() {
   return [...state.works.values()].filter(w => isSeriesType(w.type) && ownership(w.id).owned).map(w => ({ w, s: seasonStatus(w.id) })).filter(x => x.s?.missing.length && !(idx.wishByWork.get(x.w.id)?.status !== 'bought' && idx.wishByWork.get(x.w.id)));
 }
 
-function row(item) {
+const WISH_SORTS = { priority: 'Priorität', title: 'Titel', year: 'Jahr', added: 'Zuletzt hinzugefügt', format: 'Format' };
+const prioLabel = p => ['', 'Hoch', 'Mittel', 'Niedrig'][p] || 'Mittel';
+
+function sortWishes(list, by) {
+  const W = x => state.works.get(x.workId);
+  const t = (a, b) => compareText(W(a).sortKey, W(b).sortKey);
+  const cmp = {
+    priority: (a, b) => (a.priority || 2) - (b.priority || 2) || t(a, b),
+    title: t,
+    year: (a, b) => (W(b).year || 0) - (W(a).year || 0) || t(a, b),
+    added: (a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''),
+    format: (a, b) => ['uhd', 'bluray', 'dvd', 'other'].indexOf(a.format) - ['uhd', 'bluray', 'dvd', 'other'].indexOf(b.format) || t(a, b),
+  }[by] || ((a, b) => 0);
+  return list.slice().sort(cmp);
+}
+
+/** Ein Wunsch in der gewählten Ansicht: grid (Cover-Raster), compact (kurze Liste), detailed (Liste mit Details und Aktionen). */
+function wishItem(item, view = 'detailed') {
   const w = state.works.get(item.workId);
   if (!w) return '';
   const o = ownership(w.id);
+  const ordered = item.status === 'ordered';
+  if (view === 'grid') {
+    return html`<a class="card" href="#/work/${w.id}">
+      ${cover(w, { corner: ordered ? 'cart' : item.priority === 1 ? 'star' : null })}
+      <div class="card__title t-clamp2">${w.title}</div>
+      <div class="card__meta" style="flex-wrap:wrap;gap:4px 8px">${formatBadge(item.format)}${ordered ? html`<span class="status warn">bestellt</span>` : ''}</div>
+    </a>`;
+  }
+  if (view === 'compact') {
+    return html`<div class="row row--compact">
+      <a href="#/work/${w.id}" style="display:contents">${cover(w)}</a>
+      <a class="row__main" href="#/work/${w.id}"><div class="row__title">${w.title}</div>
+        <div class="row__sub">${w.year || ''} ${formatBadge(item.format)} ${ordered ? html`<span class="status warn">bestellt</span>` : priorityBars(item.priority)}</div></a>
+      <div class="row__end">${item.status !== 'bought' ? html`<button class="icon-btn" data-shop="${item.id}" aria-label="Kaufen">${icon('cart', 19)}</button>` : ''}</div>
+    </div>`;
+  }
   return html`<div class="row">
     <a href="#/work/${w.id}" style="display:contents">${cover(w)}</a>
     <a class="row__main" href="#/work/${w.id}">
       <div class="row__title">${w.title}</div>
-      <div class="row__sub">${w.year || ''} ${formatBadge(item.format)} ${priorityBars(item.priority)}${item.targetPrice != null ? html`<span>bis ${fmtMoney(item.targetPrice)}</span>` : ''}</div>
-      ${item.editionWish || item.seasons?.length || o.owned ? html`<div class="row__extra">${[item.editionWish, item.seasons?.length ? seasonsLabel(item.seasons) : null, o.owned ? `bereits vorhanden: ${o.formats.map(f => FORMATS[f].label).join(', ')}` : null].filter(Boolean).join(' · ')}</div>` : ''}
+      <div class="row__sub">${w.year || ''} ${formatBadge(item.format)} ${priorityBars(item.priority)}${item.targetPrice != null ? html`<span>bis ${fmtMoney(item.targetPrice)}</span>` : ''}${ordered ? html`<span class="status warn">bestellt</span>` : ''}</div>
+      ${item.editionWish || item.seasons?.length || o.owned || item.notes ? html`<div class="row__extra">${[item.editionWish, item.seasons?.length ? seasonsLabel(item.seasons) : null, o.owned ? `bereits vorhanden: ${o.formats.map(f => FORMATS[f].label).join(', ')}` : null, item.notes ? `„${item.notes.slice(0, 80)}${item.notes.length > 80 ? '…' : ''}“` : null].filter(Boolean).join(' · ')}</div>` : ''}
     </a>
     <div class="row__end">
-      ${item.status !== 'bought' ? html`<button class="icon-btn" data-shop="${item.id}" aria-label="Kaufen">${icon('cart', 19)}</button><button class="icon-btn" data-edit="${w.id}" aria-label="Bearbeiten">${icon('edit', 18)}</button><button class="icon-btn" data-buy="${item.id}" aria-label="Gekauft – in die Sammlung">${icon('check2', 20)}</button>` : ''}
+      ${item.status !== 'bought' ? html`<button class="icon-btn" data-shop="${item.id}" aria-label="Kaufen">${icon('cart', 19)}</button><button class="icon-btn" data-edit="${w.id}" aria-label="Bearbeiten">${icon('edit', 18)}</button>${ordered ? html`<button class="icon-btn" data-buy="${item.id}" aria-label="Erhalten – in die Sammlung">${icon('check2', 20)}</button>` : html`<button class="icon-btn" data-order="${item.id}" aria-label="Als bestellt markieren">${icon('check', 19)}</button>`}` : ''}
     </div>
   </div>`;
 }
-
-function heroWish(item) {
-  const w = state.works.get(item.workId);
-  return html`<div class="t-caption" style="margin:4px 0 10px">Für den nächsten Filmabend</div>
-    <a class="feature" href="#/work/${w.id}" style="min-height:0">
-      <div class="feature__bg">${tmdbImg(w.backdropPath || w.posterPath, 'w780')}</div>
-      <div style="padding:14px 16px 0"><span class="pill pill-gold">${item.status === 'ordered' ? 'Bestellt' : 'Wunschliste'}</span></div>
-      <div style="padding:${w.backdropPath ? 110 : 40}px 16px 16px;color:#F2F0EB"><div class="feature__title">${w.title}</div>
-        <div class="feature__meta">${[w.year, `Gewünschtes Format: ${FORMATS[item.format]?.label || '–'}`, item.editionWish].filter(Boolean).join(' · ')}</div></div>
-    </a>
-    <div style="margin:14px 0 4px">${shopButtons({ workId: w.id, title: w.title, format: item.format, editionWish: item.editionWish, seasons: item.seasons, shopUrl: item.shopUrl, ean: item.ean })}</div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 2px">
-      <span class="t-small t-muted">Priorität</span><span class="pill ${item.priority === 1 ? 'pill-gold' : ''}">${['', 'Hoch', 'Mittel', 'Niedrig'][item.priority] || 'Mittel'}</span>
-    </div>
-    ${item.status === 'ordered'
-      ? html`<button class="btn btn-block" data-buy="${item.id}">${icon('check', 18)}Erhalten – in die Sammlung</button>`
-      : html`<button class="btn btn-block" data-order="${item.id}">${icon('check', 18)}Als bestellt markieren</button>`}`;
-}
+const row = item => wishItem(item, 'detailed');
 
 function upgradeCard(w) {
   const st = w.upgrade?.status;
@@ -136,16 +153,21 @@ export function render(root) {
   const upgrades = [...state.works.values()].filter(w => ownership(w.id).blurayOnly && ['wanted', 'ordered'].includes(w.upgrade?.status)).sort((a, b) => compareText(a.sortKey, b.sortKey));
   const parts = missingParts();
   const seasons = missingSeasons();
-  const hero = open.find(x => x.status === 'wanted') || open[0];
-  const rest = open.filter(x => x !== hero);
+  const view = pref('wishlistView') || 'detailed';
+  const sortBy = pref('wishlistSort') || 'priority';
+  const shownOpen = sortWishes(open, sortBy);
   paint(root, html`
     ${topbar({ title: 'Wunschliste' })}
-    ${pageHead({ eyebrow: 'Als Nächstes', title: 'Wunschliste', plus: true, plusTarget: 'wish', end: html`<button class="round-btn" data-action="share" aria-label="Wunschliste teilen">${icon('share', 18)}</button>` })}
+    ${pageHead({ eyebrow: `${open.length} ${open.length === 1 ? 'Wunsch' : 'Wünsche'}`, title: 'Wunschliste', plus: true, plusTarget: 'wish', end: html`<button class="round-btn" data-action="share" aria-label="Wunschliste teilen">${icon('share', 18)}</button>` })}
     ${segmented('tab', [{ value: 'wishes', label: `Wünsche  ${open.length}` }, { value: 'upgrades', label: `4K-Upgrades  ${upgrades.length}` }], tab)}
     <div style="margin-top:18px">
     ${tab === 'wishes' ? html`
-      ${hero ? heroWish(hero) : empty({ iconName: 'heart', title: 'Keine offenen Wünsche', text: 'Merke Filme über die Suche, Personenprofile oder fehlende Teile einer Filmreihe vor.', action: html`<button class="btn btn-primary" data-add-menu="wish">${icon('plus', 18)}Wunsch hinzufügen</button>` })}
-      ${rest.length ? html`<div class="section" style="margin-top:26px"><div class="section-head"><h2>Weitere Wünsche</h2></div><div class="rows">${rest.map(row)}</div></div>` : ''}
+      ${open.length ? html`<div class="toolbar" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+          <button class="link" data-action="wsort" style="color:var(--text-2);font-weight:400;font-size:13px">Sortiert: ${WISH_SORTS[sortBy]}</button>
+          <div style="width:120px">${segmented('wview', [{ value: 'grid', icon: 'grid', aria: 'Cover-Raster' }, { value: 'compact', icon: 'list', aria: 'Kompakte Liste' }, { value: 'detailed', icon: 'rows', aria: 'Liste mit Details' }], view)}</div>
+        </div>
+        <div class="${view === 'grid' ? 'grid' : 'rows'}">${shownOpen.map(it => wishItem(it, view))}</div>`
+      : empty({ iconName: 'heart', title: 'Keine offenen Wünsche', text: 'Merke Filme über die Suche, Personenprofile oder fehlende Teile einer Filmreihe vor.', action: html`<button class="btn btn-primary" data-add-menu="wish">${icon('plus', 18)}Wunsch hinzufügen</button>` })}
       ${parts.length ? html`<div class="section"><div class="section-head"><h2>Fehlende Teile deiner Filmreihen</h2></div><div class="rows">${parts.slice(0, 30).map(p => html`<div class="row row--compact">
         <div class="cover"><div class="cover-type"><div class="cover-type__title">${p.title}</div></div>${p.posterPath ? raw(`<img src="${tmdb.img(p.posterPath, 'w92')}" alt="" loading="lazy" crossorigin="anonymous" data-fade>`) : ''}</div>
         <div class="row__main"><div class="row__title">${p.title}</div><div class="row__sub">${p.year || ''} · ${p.collection.name}</div></div>
@@ -163,7 +185,15 @@ export function render(root) {
   `);
   hydrateImages(root);
   const offs = [
-    bindSegmented(root, (n, v) => { tab = v; renderRoute({ keepScroll: false }); }),
+    bindSegmented(root, async (n, v) => {
+      if (n === 'wview') { await setPref('wishlistView', v, { silent: true }); renderRoute({ keepScroll: true }); return; }
+      tab = v; renderRoute({ keepScroll: false });
+    }),
+    on(root, 'click', '[data-action=wsort]', () => openSheet({
+      title: 'Sortieren',
+      content: html`<div class="group">${Object.entries(WISH_SORTS).map(([k, l]) => html`<button class="cell cell--plain" data-wsort="${k}"><span class="cell__main cell__title">${l}</span>${k === (pref('wishlistSort') || 'priority') ? icon('check', 18) : ''}</button>`)}</div>`,
+      onMount(el, close) { on(el, 'click', '[data-wsort]', async (e, b) => { await setPref('wishlistSort', b.dataset.wsort, { silent: true }); close(); renderRoute({ keepScroll: true }); }); },
+    })),
     on(root, 'click', '[data-order]', async (e, b) => { const it = state.wishlist.get(b.dataset.order); await commit([{ store: 'wishlist', put: { ...it, status: 'ordered', updatedAt: nowISO() } }]); toast('Als bestellt markiert.', { check: true }); }),
     on(root, 'click', '[data-up-order]', async (e, b) => { const w = state.works.get(b.dataset.upOrder); await commit([{ store: 'works', put: touchWork({ ...w, upgrade: { availability: 'unknown', ...w.upgrade, status: 'ordered' } }) }]); toast('Upgrade als bestellt markiert.'); }),
     on(root, 'click', '[data-up-got]', (e, b) => openEditionEditor({ workId: b.dataset.upGot, preset: { format: 'uhd' } })),

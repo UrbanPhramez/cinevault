@@ -5,7 +5,8 @@ import { FORMATS, WORK_TYPES } from '../core/model.js';
 import { img } from '../services/tmdb.js';
 import { userImageUrl } from '../services/images.js';
 import { ownership } from '../core/status.js';
-import { imdbRating, personalRating, state } from '../core/repo.js';
+import { imdbRating, personalRating, state, idx } from '../core/repo.js';
+import { pref } from '../core/prefs.js';
 import { fmtNumber, escapeHtml } from '../core/util.js';
 
 // ---------------------------------------------------------------- Bilder
@@ -25,14 +26,33 @@ export function tmdbImg(path, size, alt = '', { eager = false } = {}) {
 
 /** Lädt eigene Fotos (Blob aus IndexedDB) nach dem Rendern. */
 export async function hydrateImages(root) {
-  for (const el of root.querySelectorAll('img[data-user-img]:not([src])')) {
+  for (const el of (root || document).querySelectorAll('img[data-user-img]:not([src])')) {
+    if (el.dataset.hydrating) continue;
+    el.dataset.hydrating = '1';
     const url = await userImageUrl(el.dataset.userImg);
     if (url) el.src = url; else el.remove();
   }
 }
+// Eigene Fotos überall automatisch laden – auch in Listen, die per innerHTML oder Nachladen entstehen.
+let hydrateQueued = false;
+new MutationObserver(() => {
+  if (hydrateQueued) return;
+  hydrateQueued = true;
+  requestAnimationFrame(() => { hydrateQueued = false; hydrateImages(document); });
+}).observe(document.documentElement, { childList: true, subtree: true });
+
+/** Eigenes Coverfoto eines Titels (aus seinen Editionen, 4K vor Blu-ray vor DVD), sonst null. */
+const FORMAT_RANK = { uhd: 0, bluray: 1, dvd: 2, other: 3 };
+export function ownCoverId(workId) {
+  const eds = (idx.editionsByWork.get(workId) || []).filter(e => e.coverImageId);
+  if (!eds.length) return null;
+  return eds.slice().sort((a, b) => (FORMAT_RANK[a.format] ?? 9) - (FORMAT_RANK[b.format] ?? 9))[0].coverImageId;
+}
 
 export function cover(work, { size = 'w342', badges = false, corner = null, eager = false, userImageId = null } = {}) {
   const fmts = badges ? ownership(work.id).formats : [];
+  // Eigenes Foto hat Vorrang (Einstellung „Coverbild“), ohne TMDB-Poster wird es immer genutzt
+  if (!userImageId && work.id && (pref('coverSource') !== 'tmdb' || !work.posterPath)) userImageId = ownCoverId(work.id);
   const imgEl = userImageId
     ? html`<img data-user-img="${userImageId}" alt="" data-fade>`
     : tmdbImg(work.posterPath, size, '', { eager });

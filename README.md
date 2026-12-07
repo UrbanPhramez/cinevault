@@ -16,6 +16,12 @@ Private, kostenlose Web-App (PWA) zur Verwaltung einer physischen Filmsammlung: 
   - Shop-Knöpfe für medimops, Amazon, MediaMarkt und Saturn sowie ein eigener Produktlink pro Wunsch.
   - „Für dich“ mit Geschmacksprofil und Filmvorschlägen.
   - Wikipedia-Links zu Filmen und allen Mitwirkenden, dazu die Gesamtansicht „Besetzung & Stab“.
+- **Neu in 1.4.2**:
+  - **Löschen wird beim Zusammenführen übertragen.** Jede Löschung hinterlässt einen Löschvermerk, der im Backup mitreist. Auf dem anderen Gerät wird der Eintrag dann ebenfalls gelöscht – außer er wurde dort danach noch geändert (dann bleibt er samt Editionen und Wünschen). Ein altes Backup holt Gelöschtes nicht zurück.
+  - **Zwei Startlisten erkannt:** Hat ein neues Gerät die Filmliste selbst angelegt, bietet CINEVAULT beim ersten Zusammenführen an, einmalig zu ersetzen – sonst stünde jeder Film doppelt da.
+- **Neu in 1.4.1**:
+  - **Eigene Coverfotos** erscheinen jetzt überall (Sammlung, Listen, Filmseite) statt nur als kleines Vorschaubild bei der Edition. Einstellung „Coverbild“: eigenes Foto oder TMDB-Poster bevorzugen.
+  - **Wunschliste** ohne „Für den nächsten Filmabend“-Karte: alle Wünsche sofort als Liste, in drei Ansichten (Cover-Raster, kompakt, mit Details) und sortierbar (Priorität, Titel, Jahr, zuletzt hinzugefügt, Format).
 - **Neu in 1.4**:
   - **Barcode-Nummern in jeder Suche:** Sammlung, Suche und „+ → Online“ erkennen eine eingetippte EAN. Bekannte Nummern öffnen den Titel; unbekannte öffnen „Produkt finden“: medimops, Amazon, MediaMarkt, Saturn, Google und KI direkt mit der Nummer, darunter eine Titelsuche (Sammlung + TMDB inkl. Filmreihen).
   - **Boxsets aus TMDB-Filmreihen:** z. B. „X-Men Filmreihe“ → Teile ankreuzen → Boxset mit EAN. Vorhandene Einzel-Editionen im selben Format werden übernommen.

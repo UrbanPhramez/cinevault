@@ -21,7 +21,20 @@ Lies vor jeder Änderung: dieses Dokument, `docs/ARCHITEKTUR.md` und das Pflicht
 - Neue Store-Felder brauchen sinnvolle Standardwerte beim Lesen (`?.`, `??`). Strukturänderungen kommen nur als neue `MIGRATIONS[n]` in `db.js` dazu, `DB_VERSION` wird erhöht.
 - Lokaler Server: `python3 -m http.server 8080`. Import-Test: `node tests/import.test.mjs`.
 
-## Projektstand (Version 1.4.0, 06.12.2026)
+## Projektstand (Version 1.4.2, 07.12.2026)
+
+### Neu in 1.4.2
+- **Löschvermerke:** `commit()` schreibt für jedes `del` in DATA_STORES `meta.tombstones["store|id"] = Zeitpunkt` (wieder angelegte IDs entfernen den Vermerk; Vermerke > 2 Jahre werden verworfen). `buildBackup` exportiert `data.tombstones`.
+- `restore(…, 'merge')`: Vermerke beider Seiten vereinigt; eingehende Datensätze mit jüngerem lokalem Vermerk werden nicht wieder angelegt; eingehende Vermerke löschen lokal, wenn der Datensatz nicht danach geändert wurde. Überlebt ein Werk (später geändert), überleben auch seine Editionen/Exemplare/Wünsche (Reihenfolge Werke → Editionen → Rest), und auf der Gegenseite wird es vollständig wiederhergestellt. Fotos werden nur übernommen, wenn eine Edition/ein Boxset sie verwendet; verwaiste lokale Fotos gelöscht.
+- `separateOrigin(obj)`: keine gemeinsame Werk-ID, aber ≥ 50 % gleiche Titel+Jahr → zwei getrennte Startlisten; `data.js` bietet dann „Durch Backup ersetzen“ statt Zusammenführen.
+- Getestet mit zwei unabhängigen Browsern (sync.py): Löschen in beide Richtungen, Idempotenz, Konflikt, altes Backup.
+
+
+### Neu in 1.4.1
+- `cover()` nutzt `ownCoverId(workId)` (Coverfoto einer Edition, 4K vor Blu-ray vor DVD), wenn `pref('coverSource') !== 'tmdb'` oder kein Poster existiert. Ursache des Fehlers: Fotos wurden gespeichert, aber nur in der Editionsliste angezeigt. Eigene Fotos werden per MutationObserver global nachgeladen (`hydrateImages(document)`), damit auch per innerHTML erzeugte Listen sie zeigen.
+- Wunschliste: Hero „Für den nächsten Filmabend“ entfernt (Nutzerwunsch: keine Tipps). `wishItem(item, view)` mit grid/compact/detailed, Prefs `wishlistView`, `wishlistSort`. „Als bestellt markieren“ jetzt als Knopf in der Detailansicht.
+- Desktop: dieselbe URL im Browser (Layout mit Seitenleiste ab großer Breite). Daten liegen je Gerät getrennt; Übertragung per Backup-Datei mit „Zusammenführen“ (neuere Änderung gewinnt, Fotos inklusive). Automatischer Abgleich (z. B. über privates GitHub-Repo mit Token) vorgeschlagen, nicht gebaut – braucht Zustimmung (persönliche Daten, Token).
+
 
 ### Neu in 1.4.0
 - **EAN-Suche:** Keine kostenlose, browserfähige Produktdatenbank kennt deutsche Film-EANs (getestet: UPCitemdb liefert für 4010232060723 nichts; OpenGTINDB braucht eine Kennung; medimops/Amazon haben keine freie API, CORS verhindert direkte Abfragen, Amazon PA-API braucht Partnerkonto + geheime Schlüssel). Entscheidung: kein Drittanbieter-CORS-Proxy (Datenschutz, Nutzungsbedingungen, Ausfallrisiko). Stattdessen `openEanResultSheet`: Shop-Links mit der EAN (Vorlagen aus `shops()`), KI-Knopf, Titelsuche lokal + TMDB (`searchMulti` + `searchCollections`), Zuordnung zu vorhandenem Film, neuem TMDB-Titel (`openTmdbAddSheet` mit EAN) oder Boxset (`openBoxsetEditor({ ean, title, collectionId })`).
